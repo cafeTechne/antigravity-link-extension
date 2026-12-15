@@ -1,0 +1,40 @@
+name: Publish to Open VSX
+
+on:
+  release:
+    types: [published]
+  workflow_dispatch:
+
+jobs:
+  publish-openvsx:
+    name: Publish VSIX to Open VSX (Trusted Publishing)
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      id-token: write
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v5
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v5
+        with:
+          node-version: "20"
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Typecheck and run tests
+        run: |
+          npm run typecheck
+          npm test
+
+      - name: Package VSIX
+        run: npx vsce package --no-dependencies --out antigravity-link-extension.vsix
+
+      - name: Verify VSIX contains no secret files
+        run: node scripts/verify-vsix.mjs antigravity-link-extension.vsix
+
+      - name: Publish to Open VSX via OIDC Trusted Publishing
+        run: npx ovsx@latest publish antigravity-link-extension.vsix
