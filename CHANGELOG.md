@@ -1,5 +1,31 @@
 # Changelog
 
+## 1.1.0
+
+### Security Hardening & Post-Quantum Hybrid Cryptography
+- **Eliminated static/shared token risk**: Auth tokens are now 256-bit (`crypto.randomBytes(32)`), persisted in VS Code's OS Keychain (`context.secrets`) and `context.globalStorageUri` with `0600` permissions (never inside the extension install directory or `.vsix`), with a new `Antigravity Link: Rotate Auth Token` command, `antigravityLink.ephemeralToken`, and `antigravityLink.bindAddress` (`127.0.0.1` local-only option).
+- **Auth middleware hardening**: Closed wildcard `.json`/`.png`/`/sys` auth bypasses with an exact public bootstrap allowlist, added constant-time `crypto.timingSafeEqual` token comparison, per-IP failed-auth `429` rate limiting, cross-origin `403` guard on mutating routes, and `scripts/verify-vsix.mjs` secret-leak packaging verification.
+- **Post-Quantum hybrid cryptography (`@noble/post-quantum`)**: Added hybrid **Ed25519 + ML-DSA-65** (NIST FIPS 204) identity signing and scoped tokens (`agpqc1.*` with `403 insufficient_scope` challenges), hybrid **X25519 + ML-KEM-768** (NIST FIPS 203) key exchange + HKDF-SHA-256 + **AES-256-GCM** replay-protected session envelopes, PQ TLS 1.3 (`X25519MLKEM768` `ecdhCurve`, `antigravityLink.tlsMinVersion`, `antigravityLink.requirePqc`), and `/pqc/public-key`, `/pqc/handshake`, `/pqc/token`, and `/security/crypto-status` endpoints.
+
+### Mobile-First UI/UX & Antigravity IDE 2.10.0 Compatibility
+- **44×44px thumb-friendly action buttons**: Enlarged response toolbar icons (`Copy`, `Thumbs Up`, `Thumbs Down`, user message actions) from 24–28px to 44×44px with 20px icons and 10px spacing, and styled Yes/No, Allow/Reject, and radio/option prompts as 44px-tall mobile pills.
+- **Fast `O(1)` exact click targeting (`data-ag-cid`)**: `CAPTURE_SCRIPT` stamps 1-to-1 `data-ag-cid` attributes on interactive elements before cloning so mobile taps hit the exact live DOM element without shifted `:nth-of-type()` indices or slow full-DOM scans. `POST /click` triggers dual snapshot refreshes (120ms + 600ms), and tapped buttons show immediate `.ag-btn-pending` optimistic feedback.
+- **Double-send & double-tap elimination**: Polls up to 300ms for Lexical paste commits and Send-button enablement in `injectMessage()`, adds IME composition (`e.isComposing`) and 500ms cooldown guards in the mobile client, and fixes Shadow DOM click bubbling in `forwardSnapshotClick`.
+- **Antigravity 2.10.0 mirror polish**: Propagates `document.body.className` (`dark dark-theme theme-dark`) into Shadow DOM, strips desktop-only chrome, removes double horizontal padding on `autoscroll-viewport`, upgrades `#nativeStatusBar` to a horizontally scrollable chip rail, and switches the app shell to `100dvh` with a pill composer.
+
+### MCP Server Expansion & `2026-07-28` Spec Parity (9 → 101 Tools)
+- **Fixed self-signed HTTPS & zero-config token discovery**: Replaced Node `fetch` with native `http`/`https` (with PQ TLS 1.3 `ecdhCurve` negotiation) and automatic token discovery from `globalStorage` when `AG_BRIDGE_TOKEN` is unset.
+- **Full MCP Protocol Primitives**: Added **4 static Resources**, **3 Resource Templates**, **4 reusable Prompts**, **`notifications/progress`**, **`notifications/cancelled`**, WebSocket **`resources/subscribe`** push updates, **Streamable HTTP `/mcp`**, **`structuredContent` + `outputSchema`**, MCP tool annotations (`readOnlyHint`, `destructiveHint`, `idempotentHint`, `openWorldHint`), **`elicitation/create`** (form & URL modes), OAuth 2.1 Protected Resource Metadata (`/.well-known/oauth-protected-resource`), and stateless **`server/discover`**.
+- **Context-Window & Safety Controls**: Added `AG_MCP_PROFILE=compact` (8 tools: `discover_tools`, `invoke_tool` + 6 core tools), `AG_MCP_TOOLSETS` filtering across 9 toolsets (`core`, `models`, `diffs`, `lsp`, `conversations`, `ide`, `brain`, `settings`, `pqc`), `AG_MCP_READ_ONLY=true`, and append-only `mcp-audit.jsonl` logging.
+- **101 MCP Tools across 9 categories**:
+  - *Orchestration, Async Tasks & Multi-Window*: `ping_bridge`, `get_all_windows_status`, `get_conversation`, `get_full_transcript`, `delegate_task`, `start_task`, `poll_task`, `cancel_task`, `list_tasks`, `broadcast_message`, `wait_for_completion`, `interrupt_agent`, `get_pending_prompts`, `respond_to_prompt`, `expand_step`, `rate_response`, plus per-call `target` routing.
+  - *Models, Reasoning & Usage*: `list_models`, `get_model_reasoning_levels`, `set_model`, `get_usage`.
+  - *Code Review, Diffs & `vscode.git` (zero `child_process`)*: `get_changed_files`, `get_file_diff`, `accept_all_changes`, `reject_all_changes`, `accept_file_changes`, `reject_file_changes`, `accept_hunk`, `reject_hunk`, `undo_diff`, `redo_diff`, `get_branch`, `switch_branch`, `generate_commit_message`, `git_status`, `git_log`, `git_stage_files`, `git_unstage_files`, `git_commit`, `revert_to_turn`.
+  - *LSP & Workspace Search*: `find_symbol`, `get_document_outline`, `go_to_definition`, `find_references`, `get_hover_docs`, `rename_symbol`, `find_files`, `search_workspace_text`.
+  - *IDE, Screenshots, Browser Preview, Debug & Tasks*: `take_screenshot` (OOPIF-safe parent `workbench.html` capture + `window`/`chat`/`editor` clipping), `list_browser_previews`, `get_browser_preview`, `get_browser_console`, `get_browser_network`, `read_terminal_output` (VS Code Shell Integration ring buffer), `get_debug_state`, `debug_evaluate`, `list_vscode_tasks`, `run_vscode_task`, `get_ide_diagnostics`, `get_open_editors`, `list_terminals`, `send_terminal_command`, `get_ide_logs`, `switch_project`.
+  - *Brain, Handoffs, Telemetry & PQC*: `list_artifacts`, `read_artifact`, `search_artifacts`, `write_scratch_file`, `list_brain_media`, `read_brain_image`, `save_handoff`, `load_handoff`, `list_handoffs`, `get_telemetry`, `get_audit_log`, `get_crypto_status`, `issue_scoped_token`, `get_antigravity_settings`, `update_antigravity_setting`, `list_customizations`.
+- **Tests**: Expanded Mocha test suite to 43+ unit and protocol tests (`auth.test.ts`, `pqc.test.ts`, `mcpProtocol.test.ts`, `injectMessage.test.ts`, `isGeneratingTracker.test.ts`, `scriptValidity.test.ts`).
+
 ## 1.0.21
 
 ### Antigravity IDE 2.0 Compatibility & Bug Fixes

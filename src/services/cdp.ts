@@ -156,6 +156,17 @@ export async function discoverInstances(): Promise<CDPInfo[]> {
         selected = rankedCandidates.filter(c => includeFallbackTargets || !c.__isLaunchpad);
     }
 
+    // On Antigravity IDE 2.0+, each window exposes both an extensionView=true OOPIF
+    // (the actual chat UI) and an outer workbench.html shell on the same CDP port.
+    // When extensionView targets exist on a port, drop the outer workbench shells
+    // on that port so each window only appears once in Active Instances.
+    const portsWithExtensionView = new Set(
+        selected.filter(c => c.__isExtensionView).map(c => c.port)
+    );
+    if (portsWithExtensionView.size > 0) {
+        selected = selected.filter(c => c.__isExtensionView || !portsWithExtensionView.has(c.port));
+    }
+
     selected.sort(byRank);
     for (const c of selected) {
         allInstances.push({
@@ -167,6 +178,94 @@ export async function discoverInstances(): Promise<CDPInfo[]> {
     }
 
     return allInstances;
+}
+
+/**
+ * Walk the `parentId` chain on `/json/list` to find the parent `type: "page"`
+ * (`workbench.html`) target for an OOPIF target (e.g. `extensionView=true`).
+ * Needed because Electron rejects `Page.captureScreenshot` directly on OOPIFs.
+ */
+export async function discoverParentPageTarget(targetId?: string, port?: number): Promise<CDPInfo | null> {
+    const portsToScan = typeof port === 'number' ? [port] : PORTS;
+    for (const p of portsToScan) {
+        try {
+            const list = await getJson<Array<CDPTarget & { parentId?: string; type?: string }>>(`http://127.0.0.1:${p}/json/list`);
+            if (!Array.isArray(list) || list.length === 0) continue;
+            const byId = new Map(list.map(t => [t.id, t]));
+
+            if (targetId && byId.has(targetId)) {
+                let cur: (CDPTarget & { parentId?: string; type?: string }) | undefined = byId.get(targetId);
+                let hops = 0;
+                while (cur && hops < 6) {
+                    if (cur.type === 'page' && cur.webSocketDebuggerUrl) {
+                        return { id: cur.id, port: p, url: cur.webSocketDebuggerUrl, title: cur.title || `Page :${p}` };
+                    }
+                    cur = cur.parentId ? byId.get(cur.parentId) : undefined;
+                    hops++;
+                }
+            }
+
+            // Fallback: first workbench.html page target on this port
+            const wb = list.find(t =>
+                t.type === 'page' &&
+                t.webSocketDebuggerUrl &&
+                String(t.url || '').toLowerCase().includes('workbench.html')
+            );
+            if (wb) {
+                return { id: wb.id, port: p, url: wb.webSocketDebuggerUrl, title: wb.title || `Workbench :${p}` };
+            }
+        } catch { /* try next port */ }
+    }
+    return null;
+}
+
+/**
+ * Discover embedded browser/preview targets inside Antigravity IDE (excluding
+ * workbench.html, extensionView chat iframes, devtools, and our own QR webview).
+ */
+export async function discoverBrowserPreviewTargets(): Promise<Array<CDPInfo & { pageUrl: string; type: string }>> {
+    const found: Array<CDPInfo & { pageUrl: string; type: string }> = [];
+    const seen = new Set<string>();
+    const listsByPort = await Promise.all(
+        PORTS.map(async (port) => {
+            try {
+                const list = await getJson<Array<CDPTarget & { type?: string }>>(`http://127.0.0.1:${port}/json/list`);
+                return { port, list };
+            } catch {
+                return { port, list: [] as Array<CDPTarget & { type?: string }> };
+            }
+        })
+    );
+
+    for (const { port, list } of listsByPort) {
+        for (const t of list) {
+            const url = String(t.url || '');
+            const lowerUrl = url.toLowerCase();
+            const title = String(t.title || '');
+            const lowerTitle = title.toLowerCase();
+            const type = String(t.type || '');
+            if (!t.webSocketDebuggerUrl) continue;
+            if (type !== 'page' && type !== 'iframe' && type !== 'webview') continue;
+            if (!url || lowerUrl === 'about:blank') continue;
+            if (lowerUrl.includes('workbench.html') || lowerUrl.includes('workbench-jetski-agent.html')) continue;
+            if (lowerUrl.includes('extensionview=true') || lowerUrl.includes('hostvariant=antigravity')) continue;
+            if (lowerUrl.includes('vscode-webview://')) continue;
+            if (lowerUrl.includes('devtools://') || lowerTitle.includes('devtools')) continue;
+            if (lowerTitle === 'antigravity link qr' || lowerTitle === 'antigravity link') continue;
+            const key = t.webSocketDebuggerUrl.toLowerCase();
+            if (seen.has(key)) continue;
+            seen.add(key);
+            found.push({
+                id: t.id || key,
+                port,
+                url: t.webSocketDebuggerUrl,
+                pageUrl: url,
+                title: title || url,
+                type
+            });
+        }
+    }
+    return found;
 }
 
 // Connect to CDP

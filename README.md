@@ -11,7 +11,7 @@
 **Read this in your language:**
 [日本語](README.ja.md) · [中文（简体）](README.zh-CN.md) · [中文（繁體）](README.zh-TW.md) · [한국어](README.ko.md) · [Deutsch](README.de.md) · [Français](README.fr.md) · [Español](README.es.md) · [Português](README.pt.md) · [Русский](README.ru.md) · [Italiano](README.it.md) · [Polski](README.pl.md) · [Türkçe](README.tr.md) · [Tiếng Việt](README.vi.md) · [Bahasa Indonesia](README.id.md) · [العربية](README.ar.md)
 
-> **What's new in v1.0.21** — Full Antigravity IDE 2.0 compatibility: `extensionView` OOPIF discovery, clean `conversation-view` mirroring with native `--vscode-*` theme tokens, Lexical paste message injection, Base-UI model picker with PC menu dismissal, and stop-button stability fixes. See [CHANGELOG](CHANGELOG.md).
+> **What's new in v1.1.0** — Antigravity IDE 2.10.0 mobile-first UI overhaul (44×44px thumb targets, `O(1)` `data-ag-cid` clicking, zero double-sends), **101-tool MCP server** with `2026-07-28` spec parity (`AG_MCP_PROFILE=compact`, Streamable HTTP `/mcp`, WebSocket subscriptions, LSP, `vscode.git`, browser console/network inspection), **P0 security hardening** (OS Keychain + `globalStorage` 256-bit tokens, rate limiting, token rotation), and **Post-Quantum hybrid cryptography** (ML-KEM-768 + X25519, ML-DSA-65 + Ed25519, PQ TLS 1.3). See [CHANGELOG](CHANGELOG.md).
 
 ---
 
@@ -123,6 +123,7 @@ Multiple Antigravity sessions are supported, but every window must be launched w
 | Antigravity Link: Stop Server | Stops the server. |
 | Antigravity Link: Show QR Code | Displays the connection QR code. |
 | Antigravity Link: Select Network Interface | Choose which network interface the QR URL advertises. |
+| Antigravity Link: Rotate Auth Token | Immediately rotates the 256-bit bridge token and updates OS Keychain / storage. |
 
 ## Settings
 
@@ -134,6 +135,10 @@ Multiple Antigravity sessions are supported, but every window must be launched w
 | `antigravityLink.preferredHost` | `""` | Optional LAN IPv4 to advertise in QR URL (example: `192.168.1.101`). |
 | `antigravityLink.strictWorkbenchOnly` | `true` | Only bind to `workbench.html` CDP targets for stability. |
 | `antigravityLink.includeFallbackTargets` | `false` | Allow jetski/launchpad fallback targets when strict mode is disabled. |
+| `antigravityLink.ephemeralToken` | `false` | Generate a fresh 256-bit token on every server start instead of reusing a persistent token. |
+| `antigravityLink.bindAddress` | `"0.0.0.0"` | Bind address (`0.0.0.0` for LAN mobile access, or `127.0.0.1` for local-only MCP usage). |
+| `antigravityLink.tlsMinVersion` | `"TLSv1.3"` | Minimum TLS version (`TLSv1.3` or `TLSv1.2`) for the local HTTPS bridge. |
+| `antigravityLink.requirePqc` | `false` | Require post-quantum hybrid (`X25519 + ML-KEM-768`) sessions or PQ TLS 1.3. |
 
 ## For agent builders
 
@@ -166,8 +171,8 @@ MCP client configuration example:
 ```
 
 Replace `<extension-dir>` with the path to the installed extension:
-- **Windows:** `%USERPROFILE%\.antigravity-ide\extensions\cafetechne.antigravity-link-extension-1.0.21`
-- **macOS/Linux:** `~/.antigravity-ide/extensions/cafetechne.antigravity-link-extension-1.0.21`
+- **Windows:** `%USERPROFILE%\.antigravity-ide\extensions\cafetechne.antigravity-link-extension-1.1.0`
+- **macOS/Linux:** `~/.antigravity-ide/extensions/cafetechne.antigravity-link-extension-1.1.0`
 
 ## How it works (high level)
 
@@ -251,11 +256,11 @@ Full schema: [`openapi.yaml`](openapi.yaml)
 
 ## MCP server
 
-Antigravity Link ships an MCP (Model Context Protocol) server that lets AI assistants drive your Antigravity session directly.
+Antigravity Link ships a full-featured MCP (Model Context Protocol) server (`mcp-server.mjs`) that lets **Claude Code** and other MCP clients inspect, drive, review diffs in, and orchestrate one or more Antigravity IDE sessions directly.
 
 **Setup**
 
-Add the following to your MCP client configuration (e.g. `claude_desktop_config.json`):
+Add the following to your MCP client configuration (e.g. `~/.claude.json` or `claude_desktop_config.json`):
 
 ```json
 {
@@ -263,32 +268,47 @@ Add the following to your MCP client configuration (e.g. `claude_desktop_config.
     "command": "node",
     "args": ["<extension-dir>/mcp-server.mjs"],
     "env": {
-      "AG_BRIDGE_URL": "https://localhost:3000",
-      "AG_BRIDGE_TOKEN": "<your-token>"
+      "AG_BRIDGE_URL": "https://127.0.0.1:3000"
     }
   }
 }
 ```
 
+Or register directly with Claude Code CLI:
+
+```bash
+claude mcp add -s user antigravity-link -e AG_BRIDGE_URL=https://127.0.0.1:3000 -- node <extension-dir>/mcp-server.mjs
+```
+
 Replace `<extension-dir>` with the path to the installed extension:
-- **Windows:** `%USERPROFILE%\.antigravity-ide\extensions\cafetechne.antigravity-link-extension-1.0.21`
-- **macOS/Linux:** `~/.antigravity-ide/extensions/cafetechne.antigravity-link-extension-1.0.21`
+- **Windows:** `%USERPROFILE%\.antigravity-ide\extensions\cafetechne.antigravity-link-extension-1.1.0`
+- **macOS/Linux:** `~/.antigravity-ide/extensions/cafetechne.antigravity-link-extension-1.1.0`
 
-The token is the value after `?token=` in the QR code URL. The extension server must be running before the MCP client connects.
+> **Zero-config auth:** If `AG_BRIDGE_TOKEN` is omitted, `mcp-server.mjs` automatically reads the per-user 256-bit token from Antigravity Link's `globalStorage` directory (`0600` permissions, never bundled in the VSIX). You can still set `AG_BRIDGE_TOKEN` explicitly to override it. The extension server must be running before the MCP client connects.
 
-**Available tools**
+**Capabilities**
+- **101 Tools** across 9 toolsets (`core`, `models`, `diffs`, `lsp`, `conversations`, `ide`, `brain`, `settings`, `pqc`) — with per-call `target` routing so Claude Code can drive multiple Antigravity windows without hijacking your phone view.
+- **Context & Safety Controls**:
+  - `AG_MCP_PROFILE=compact` — exposes 8 tools (`discover_tools`, `invoke_tool` + 6 core tools) to minimize client context usage while keeping all 101 tools callable.
+  - `AG_MCP_TOOLSETS=core,diffs,lsp` — filter exposed toolsets.
+  - `AG_MCP_READ_ONLY=true` — restrict the MCP server to read-only tools.
+- **Full MCP Spec Support**: **4 Static Resources + 3 Resource Templates**, **4 Reusable Prompts**, **`notifications/progress`** & **`notifications/cancelled`**, WebSocket **`resources/subscribe`** push notifications, **Streamable HTTP (`/mcp`)**, **`structuredContent` + `outputSchema`**, **`elicitation/create`**, OAuth 2.1 Protected Resource Metadata (`/.well-known/oauth-protected-resource`), and stateless **`server/discover`**.
+- **Post-Quantum Hybrid Cryptography**: Supports PQ TLS 1.3 (`X25519MLKEM768`), hybrid **X25519 + ML-KEM-768** (FIPS 203) session handshakes with AES-256-GCM replay protection, and hybrid **Ed25519 + ML-DSA-65** (FIPS 204) scoped tokens (`agpqc1.*`).
 
-| Tool | Description |
+**Tool categories**
+
+| Category | Key Tools |
 | --- | --- |
-| `get_snapshot` | Get current chat state, mode, model, and generation status. |
-| `send_message` | Send a message to the active chat. |
-| `stop_generation` | Cancel active AI generation. |
-| `get_instances` | List available Antigravity windows. |
-| `switch_instance` | Switch to a different Antigravity window. |
-| `click_element` | Click a UI element by selector, text, or coordinates. |
-| `get_task` | Read the current task document. |
-| `get_walkthrough` | Read the current walkthrough document. |
-| `get_plan` | Read the current implementation plan. |
+| **Core & Multi-Window** | `ping_bridge`, `get_instances`, `switch_instance`, `get_all_windows_status` |
+| **Chat, Tasks & Orchestration** | `get_conversation`, `get_full_transcript`, `send_message`, `wait_for_completion`, `delegate_task`, `start_task`, `poll_task`, `cancel_task`, `list_tasks`, `broadcast_message`, `stop_generation`, `interrupt_agent` |
+| **Prompts, Steps & UI** | `get_pending_prompts`, `respond_to_prompt`, `expand_step`, `rate_response`, `click_element` |
+| **Models, Effort & Usage** | `list_models`, `get_model_reasoning_levels`, `set_model`, `get_usage` |
+| **Diffs, Review & Git (`vscode.git`)** | `get_changed_files`, `get_file_diff`, `accept_all_changes`, `reject_all_changes`, `accept_file_changes`, `reject_file_changes`, `accept_hunk`, `reject_hunk`, `undo_diff`, `redo_diff`, `get_branch`, `switch_branch`, `generate_commit_message`, `git_status`, `git_log`, `git_stage_files`, `git_unstage_files`, `git_commit`, `revert_to_turn` |
+| **LSP & Workspace Search** | `find_symbol`, `get_document_outline`, `go_to_definition`, `find_references`, `get_hover_docs`, `rename_symbol`, `find_files`, `search_workspace_text` |
+| **Conversation Lifecycle** | `list_conversations`, `new_conversation`, `switch_conversation`, `search_conversations`, `archive_conversation`, `pin_conversation`, `delete_conversation`, `load_older_messages`, `navigate_conversation`, `reset_conversation_state` |
+| **IDE, Browser, Debug & Shell** | `upload_file`, `add_file_to_chat`, `add_code_snippet`, `add_terminal_output`, `open_file_in_ide`, `take_screenshot`, `list_browser_previews`, `get_browser_preview`, `get_browser_console`, `get_browser_network`, `get_snapshot`, `get_ide_diagnostics`, `get_open_editors`, `list_terminals`, `send_terminal_command`, `read_terminal_output`, `get_ide_logs`, `switch_project`, `get_debug_state`, `debug_evaluate`, `list_vscode_tasks`, `run_vscode_task` |
+| **Brain, Handoffs & Telemetry** | `list_artifacts`, `read_artifact`, `search_artifacts`, `write_scratch_file`, `list_brain_media`, `read_brain_image`, `get_task`, `get_walkthrough`, `get_plan`, `save_handoff`, `load_handoff`, `list_handoffs`, `get_telemetry`, `get_audit_log` |
+| **Settings & PQC Security** | `get_antigravity_settings`, `update_antigravity_setting`, `list_customizations`, `get_crypto_status`, `issue_scoped_token` |
 
 ## Standalone vs workspace assets
 

@@ -7,12 +7,12 @@
     "url": "https://github.com/cafeTechne/antigravity-link-extension",
     "source": "github"
   },
-  "version": "1.0.13",
+  "version": "1.1.0",
   "packages": [
     {
       "registryType": "npm",
       "identifier": "antigravity-link-extension",
-      "version": "1.0.13",
+      "version": "1.1.0",
       "transport": {
         "type": "stdio"
       },

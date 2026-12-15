@@ -52,13 +52,14 @@
             -webkit-tap-highlight-color: transparent;
         }
 
-        html { height: 100%; overflow: hidden; }
+        html { height: 100%; height: 100dvh; overflow: hidden; }
 
         body {
             font-family: 'Google Sans', 'Roboto', system-ui, -apple-system, sans-serif;
             background: var(--md-bg);
             color: var(--md-on-surf);
             height: 100%;
+            height: 100dvh;
             display: flex;
             flex-direction: column;
             overflow: hidden;
@@ -72,14 +73,18 @@
 
         /* ── MD3 Top App Bar ─────────────────────────────────────────────── */
         .md-top-bar {
-            height: 48px;
-            background: var(--md-surf-hi);
+            min-height: 48px;
+            padding-top: env(safe-area-inset-top);
+            background: rgba(29, 27, 32, 0.94);
+            backdrop-filter: blur(12px);
+            -webkit-backdrop-filter: blur(12px);
+            border-bottom: 1px solid rgba(255, 255, 255, 0.06);
             display: flex;
             align-items: center;
-            padding: 0 2px 0 12px;
-            gap: 2px;
+            padding-left: 14px;
+            padding-right: 4px;
+            gap: 6px;
             flex-shrink: 0;
-            box-shadow: var(--md-elev1);
             z-index: 100;
         }
 
@@ -149,7 +154,7 @@
         }
 
         #chatContent {
-            padding: 16px 16px 8px;
+            padding: 12px 14px 16px;
         }
 
         /* ── Loading State ───────────────────────────────────────────────── */
@@ -174,26 +179,31 @@
         }
         @keyframes md-spin { to { transform: rotate(360deg); } }
 
-        /* ── Chips Bar (MD3 Assist Chip spec) ────────────────────────────── */
+        /* ── Chips Bar (single-row horizontally scrollable mobile rail) ──── */
         #nativeStatusBar {
             display: flex;
-            flex-wrap: wrap;
+            flex-wrap: nowrap;
             align-items: center;
-            gap: 4px;
-            padding: 4px 8px;
-            background: var(--md-surf);
-            border-top: 1px solid var(--md-outline-var);
+            gap: 6px;
+            padding: 6px 10px;
+            background: var(--md-surf-lo);
+            border-top: 1px solid rgba(255, 255, 255, 0.07);
             flex-shrink: 0;
+            overflow-x: auto;
+            overflow-y: hidden;
+            -webkit-overflow-scrolling: touch;
+            scrollbar-width: none;
         }
+        #nativeStatusBar::-webkit-scrollbar { display: none; }
 
         .control-chip {
             display: inline-flex;
             align-items: center;
-            height: 28px;
-            padding: 0 10px;
+            height: 30px;
+            padding: 0 11px;
             border-radius: var(--md-r-full);
-            border: 1px solid var(--md-outline-var);
-            background: transparent;
+            border: 1px solid rgba(255, 255, 255, 0.12);
+            background: rgba(255, 255, 255, 0.04);
             color: var(--md-on-surf-var);
             font-family: inherit;
             font-size: 12px;
@@ -203,9 +213,10 @@
             cursor: pointer;
             position: relative;
             overflow: hidden;
+            flex-shrink: 0;
+            white-space: nowrap;
             user-select: none;
             touch-action: manipulation;
-            /* Extend touch target beyond visual bounds */
             -webkit-tap-highlight-color: transparent;
         }
         .control-chip::before {
@@ -259,33 +270,34 @@
             color: #34d399;
         }
 
-        /* ── MD3 Input Bar ───────────────────────────────────────────────── */
+        /* ── MD3 Input Bar (Mobile-first pill composer) ──────────────────── */
         .md-input-bar {
             display: flex;
-            align-items: center;
-            gap: 4px;
-            padding: 6px 6px;
-            padding-bottom: max(6px, env(safe-area-inset-bottom));
-            background: var(--md-surf);
-            border-top: 1px solid var(--md-outline-var);
+            align-items: flex-end;
+            gap: 6px;
+            padding: 8px 10px;
+            padding-bottom: max(10px, env(safe-area-inset-bottom));
+            background: var(--md-surf-lo);
+            border-top: 1px solid rgba(255, 255, 255, 0.06);
             flex-shrink: 0;
         }
 
-        /* MD3 Filled Text Field */
+        /* Mobile rounded pill input field */
         .md-field-wrap {
             flex: 1;
-            background: var(--md-surf-xhi);
-            border-radius: var(--md-r-md) var(--md-r-md) var(--md-r-xs) var(--md-r-xs);
-            border-bottom: 1.5px solid var(--md-outline);
+            background: var(--md-surf-hi);
+            border-radius: 22px;
+            border: 1px solid rgba(255, 255, 255, 0.10);
             display: flex;
             align-items: center;
-            padding: 0 10px;
-            min-height: 40px;
-            transition: border-color 0.15s, border-bottom-width 0.1s;
+            padding: 0 14px;
+            min-height: 42px;
+            transition: border-color 0.15s, background-color 0.15s;
             min-width: 0;
         }
         .md-field-wrap:focus-within {
-            border-bottom: 2px solid var(--md-primary);
+            border-color: var(--md-primary);
+            background: var(--md-surf-xhi);
         }
 
         #messageInput {
@@ -296,33 +308,35 @@
             color: var(--md-on-surf);
             font-family: inherit;
             font-size: 16px;
-            line-height: 20px;
-            padding: 8px 0;
+            line-height: 22px;
+            padding: 9px 0;
             resize: none;
             max-height: 140px;
-            min-height: 20px;
+            min-height: 22px;
             overflow-wrap: break-word;
             word-break: break-word;
             overflow-x: hidden;
         }
         #messageInput::placeholder { color: var(--md-outline); }
 
-        /* MD3 Small FAB — send button */
+        /* Circular Send FAB */
         #sendBtn {
-            width: 44px; height: 44px;
-            border-radius: var(--md-r-md);
-            background: var(--md-prim-cont);
-            color: var(--md-on-prim-c);
+            width: 42px; height: 42px;
+            border-radius: var(--md-r-full);
+            background: var(--md-primary);
+            color: var(--md-on-primary);
             border: none;
             display: flex;
             align-items: center;
             justify-content: center;
-            box-shadow: var(--md-elev3);
+            box-shadow: var(--md-elev2);
             cursor: pointer;
             flex-shrink: 0;
             position: relative;
             overflow: hidden;
+            transition: transform 0.12s ease, opacity 0.15s ease, background-color 0.15s ease;
         }
+        #sendBtn:active { transform: scale(0.94); }
         #sendBtn::after {
             content: '';
             position: absolute; inset: 0;
@@ -338,14 +352,15 @@
         /* ── Scroll-to-bottom FAB ────────────────────────────────────────── */
         #scrollToBottom {
             position: fixed;
-            bottom: 148px;
+            bottom: 118px;
             right: 16px;
             width: 40px; height: 40px;
             border-radius: var(--md-r-full);
-            background: var(--md-surf-hi);
-            border: 1px solid var(--md-outline-var);
+            background: rgba(43, 41, 48, 0.94);
+            backdrop-filter: blur(8px);
+            -webkit-backdrop-filter: blur(8px);
+            border: 1px solid rgba(255, 255, 255, 0.14);
             color: var(--md-on-surf);
-            font-size: 18px;
             display: none;
             align-items: center;
             justify-content: center;
@@ -706,6 +721,7 @@
         <div class="md-field-wrap">
             <textarea id="messageInput"
                 rows="1"
+                placeholder="Message Antigravity..."
                 aria-label="Message input"
                 data-i18n-aria="ariaMessageInput"
                 aria-multiline="true"></textarea>
@@ -721,7 +737,12 @@
 
     <!-- Scroll-to-bottom FAB -->
     <button id="scrollToBottom"
-        aria-label="Scroll to bottom" data-i18n-aria="ariaScrollToBottom">↓</button>
+        aria-label="Scroll to bottom" data-i18n-aria="ariaScrollToBottom">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+            stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M12 5v14"/><path d="m19 12-7 7-7-7"/>
+        </svg>
+    </button>
 
     <!-- Login Dialog -->
     <div class="modal-overlay" id="loginModal"
@@ -1561,37 +1582,95 @@
                     display: none !important;
                 }
 
-                /* ── Restore intentional backgrounds ──────────────────────────────────── */
+                /* ── Restore intentional backgrounds (Antigravity 1.x & 2.10+) ─────────── */
 
-                /* User message bubble: :has() targets the card that directly wraps the
-                   action bar, giving it a subtle tint to distinguish from AI responses.
-                   Both bg-card-border (outer) and bg-card (inner) are now transparent;
-                   we re-dress only the inner card so we get one clean bubble per message. */
-                :host .bg-card:has(.user-input-buttons-container) {
-                    background-color: rgba(128, 128, 128, 0.12) !important;
-                    border-radius: 14px !important;
+                /* Hide desktop-only chrome that leaks into mobile snapshots */
+                :host [data-testid="conversation-navigator"],
+                :host [data-testid="overlay-scrollbar"],
+                :host [data-testid="revert-button"],
+                :host [data-testid="changed-files-card-review"],
+                :host .sr-only {
+                    display: none !important;
+                }
+
+                /* Collapse empty agent-input-box wrappers while keeping sibling approval cards visible */
+                :host [data-testid="agent-input-box"]:empty,
+                :host .hidden-if-empty:empty {
+                    display: none !important;
+                }
+
+                /* Remove desktop double-gutters on autoscroll-viewport */
+                :host [data-testid="autoscroll-viewport"] {
+                    padding-left: 0 !important;
+                    padding-right: 0 !important;
+                }
+
+                /* User message bubble — Antigravity 2.10+ (user-message-bubble) & 1.x fallback */
+                :host .bg-card:has(.user-input-buttons-container),
+                :host [data-testid="user-message-bubble"],
+                :host .agy-user-bubble-frame {
+                    background-color: rgba(170, 199, 255, 0.13) !important;
+                    border: 1px solid rgba(170, 199, 255, 0.22) !important;
+                    border-radius: 18px 18px 4px 18px !important;
+                }
+                :host .agy-user-bubble-frame:has([data-testid="user-message-bubble"]) {
+                    background-color: transparent !important;
+                    border: none !important;
+                    padding: 0 !important;
+                }
+                :host [data-testid="user-message-bubble"] {
+                    padding: 10px 14px !important;
+                }
+                :host [data-testid="user-input-step"] {
+                    padding-top: 14px !important;
+                }
+                :host [data-testid="user-input-step"] > div > div {
+                    max-width: 88% !important;
+                }
+                :host [data-testid="user-message-actions"] {
+                    opacity: 0.85 !important;
+                    pointer-events: auto !important;
+                }
+
+                /* Changed files card & step plan chip — crisp elevated dark cards */
+                :host [data-testid="changed-files-card-header"] {
+                    background-color: rgba(255, 255, 255, 0.05) !important;
+                    border: 1px solid rgba(255, 255, 255, 0.11) !important;
+                    border-radius: 12px !important;
+                    padding: 10px 12px !important;
+                }
+                :host [data-testid="worked-for-collapsible"] {
+                    min-height: 36px !important;
+                    padding: 6px 8px !important;
+                    border-radius: 10px !important;
+                }
+                :host [data-testid="step-plan-chip"] {
+                    background-color: rgba(255, 255, 255, 0.06) !important;
+                    border: 1px solid rgba(255, 255, 255, 0.10) !important;
+                    border-radius: 999px !important;
+                    padding: 4px 10px !important;
+                    min-height: 30px !important;
                 }
 
                 /* Code block background: dark surface, horizontal scroll. */
                 :host pre {
-                    background-color: rgba(0, 0, 0, 0.40) !important;
-                    border-radius: 6px !important;
+                    background-color: rgba(0, 0, 0, 0.44) !important;
+                    border: 1px solid rgba(255, 255, 255, 0.08) !important;
+                    border-radius: 10px !important;
                     padding: 0.85em 1em !important;
                     overflow-x: auto !important;
                 }
                 :host code:not(pre code) {
-                    background-color: rgba(128, 128, 128, 0.18) !important;
-                    border-radius: 3px !important;
+                    background-color: rgba(128, 128, 128, 0.22) !important;
+                    border-radius: 4px !important;
                     padding: 0.1em 0.35em !important;
                 }
 
                 /* ── Muted text contrast fix ─────────────────────────────────────────── */
 
-                /* text-muted-foreground uses color-mix(fg 50%, bg) which gives ~#808080 on
-                   dark themes — fails WCAG AA.  Bump to 75% so it stays secondary-looking
-                   but remains readable. */
+                /* Preserve clear visual hierarchy while staying WCAG AA (>7:1 on dark bg). */
                 :host .text-muted-foreground {
-                    color: ${fg} !important;
+                    color: rgba(230, 225, 229, 0.72) !important;
                 }
 
                 /* ── User message text — remove IDE height cap ───────────────────────── */
@@ -1703,34 +1782,74 @@
                     width: 100% !important;
                 }
 
-                /* Universal icon-chip rule — targets ICON-ONLY buttons/divs.
-                   The guard :not(:has(> :not(svg[...]))) means "no direct child
-                   that is NOT our specific SVG" — i.e. the SVG is the ONLY direct
-                   element child.  This correctly excludes mixed icon+text buttons
-                   like collapsible section headers
-                   (<svg chevron/><span class="text-secondary-foreground">Worked for 2s</span>)
-                   because those have a non-SVG sibling.
-                   div is included to cover tooltip wrappers like
-                   <div data-tooltip-id="..."> that contain only an icon SVG. */
+                /* ── Thumb-friendly Mobile Touch Targets (44px+ HIG / MD3 standard) ──── */
+
+                /* Response action toolbar (Copy, Thumbs Up, Thumbs Down, etc.) & user actions:
+                   generous spacing between buttons so thumbs never hit the adjacent button. */
+                :host [data-testid="cascade-system-message-toolbar"] > div,
+                :host [data-testid="user-message-actions"],
+                :host [data-testid="user-message-actions"] > div {
+                    gap: 10px !important;
+                    row-gap: 8px !important;
+                    padding-top: 8px !important;
+                    align-items: center !important;
+                }
+
+                /* Universal icon-chip rule — 44x44px thumb-friendly targets for icon-only actions */
+                :host [data-testid="cascade-system-message-toolbar"] button,
+                :host [data-testid="user-message-actions"] button,
+                :host .agy-button-icon,
                 :host button:has(> svg[viewBox="0 -960 960 960"]):not(:has(> :not(svg[viewBox="0 -960 960 960"]))):not(.truncate),
                 :host [role="button"]:has(> svg[viewBox="0 -960 960 960"]):not(:has(> :not(svg[viewBox="0 -960 960 960"]))):not(.truncate),
                 :host div:has(> svg[viewBox="0 -960 960 960"]):not(:has(> :not(svg[viewBox="0 -960 960 960"]))):not(.truncate),
                 :host button:has(> .google-symbols):not(:has(> :not(.google-symbols))):not(.truncate),
                 :host [role="button"]:has(> .google-symbols):not(:has(> :not(.google-symbols))):not(.truncate),
                 :host div:has(> .google-symbols):not(:has(> :not(.google-symbols))):not(.truncate) {
-                    width: 28px !important;
-                    height: 28px !important;
-                    min-width: 28px !important;
-                    min-height: 28px !important;
-                    padding: 4px !important;
+                    width: 44px !important;
+                    height: 44px !important;
+                    min-width: 44px !important;
+                    min-height: 44px !important;
+                    padding: 10px !important;
                     display: inline-flex !important;
                     align-items: center !important;
                     justify-content: center !important;
                     flex: 0 0 auto !important;
-                    background-color: ${bg} !important;
-                    border-radius: 6px !important;
+                    background-color: rgba(255, 255, 255, 0.06) !important;
+                    border: 1px solid rgba(255, 255, 255, 0.10) !important;
+                    border-radius: 12px !important;
                     color: ${fg} !important;
                     touch-action: manipulation;
+                    transition: transform 0.1s ease, background-color 0.15s ease, opacity 0.15s ease;
+                }
+
+                /* Approval / Yes-No / Question option buttons — large, unmistakable mobile pills */
+                :host [data-testid="agent-input-box"] button,
+                :host [role="radiogroup"] button,
+                :host [role="radio"],
+                :host [role="option"],
+                :host [role="dialog"] button {
+                    min-height: 44px !important;
+                    padding: 10px 18px !important;
+                    border-radius: 12px !important;
+                    font-size: 15px !important;
+                    font-weight: 500 !important;
+                    background-color: rgba(170, 199, 255, 0.12) !important;
+                    border: 1px solid rgba(170, 199, 255, 0.28) !important;
+                    color: ${fg} !important;
+                    touch-action: manipulation;
+                    transition: transform 0.1s ease, background-color 0.15s ease, opacity 0.15s ease;
+                }
+                :host [data-testid="agent-input-box"] [class*="flex"] {
+                    gap: 10px !important;
+                }
+
+                /* Instant optimistic pressed/pending feedback while /click is in flight */
+                :host .ag-btn-pending {
+                    opacity: 0.55 !important;
+                    transform: scale(0.96) !important;
+                    background-color: rgba(170, 199, 255, 0.28) !important;
+                    border-color: rgba(170, 199, 255, 0.65) !important;
+                    pointer-events: none !important;
                 }
 
                 /* Thumbs up/down selected state.
@@ -1785,16 +1904,19 @@
                     user-select: none !important;
                 }
 
-                /* ── SVG icon sizing — uniform 16px inside icon-chip buttons ─────────── */
+                /* ── SVG icon sizing — crisp 20px inside 44px thumb-friendly buttons ─── */
 
+                :host [data-testid="cascade-system-message-toolbar"] button > svg,
+                :host [data-testid="user-message-actions"] button > svg,
+                :host .agy-button-icon > svg,
                 :host button:has(> svg[viewBox="0 -960 960 960"]) > svg,
                 :host [role="button"]:has(> svg[viewBox="0 -960 960 960"]) > svg {
-                    width: 16px !important;
-                    height: 16px !important;
-                    min-width: 16px !important;
-                    min-height: 16px !important;
-                    max-width: 16px !important;
-                    max-height: 16px !important;
+                    width: 20px !important;
+                    height: 20px !important;
+                    min-width: 20px !important;
+                    min-height: 20px !important;
+                    max-width: 20px !important;
+                    max-height: 20px !important;
                     flex: 0 0 auto !important;
                     fill: currentColor !important;
                 }
@@ -2098,8 +2220,10 @@
             }
             lastRenderedHtml = safeHtml;
 
-            const themeClass = String(data.themeClass || '').trim();
-            contentEl.className = themeClass;
+            const rawThemeClass = String(data.themeClass || '').trim();
+            const isLight = String(data.colorScheme || '').toLowerCase() === 'light';
+            const darkTokens = (!isLight && !/\bdark\b/.test(rawThemeClass)) ? 'dark dark-theme theme-dark' : '';
+            contentEl.className = [rawThemeClass, darkTokens].filter(Boolean).join(' ');
             const themeAttr = String(data.themeAttr || '').trim();
             if (themeAttr) contentEl.setAttribute('data-theme', themeAttr);
             else contentEl.removeAttribute('data-theme');
@@ -2355,8 +2479,10 @@
 
         // Send message
         let isSendingMessage = false;
+        let lastSendCompletedAt = 0;
         async function sendMessage() {
             if (isSendingMessage) return;
+            if (Date.now() - lastSendCompletedAt < 500) return;
             if (!checkAuth()) return;
 
             const message = messageInput.value.trim();
@@ -2403,6 +2529,7 @@
                 if (sendOk) {
                     messageInput.value = '';
                     autoResizeInput();
+                    lastSendCompletedAt = Date.now();
                 }
                 isSendingMessage = false;
                 sendBtn.disabled = false;
@@ -2458,6 +2585,7 @@
             }
         });
         messageInput.addEventListener('keydown', (e) => {
+            if (e.isComposing || e.keyCode === 229) return;
             if (e.key === 'Enter' && !e.shiftKey) {
                 e.preventDefault();
                 sendMessage();
@@ -2774,6 +2902,11 @@
         // (never includes the mobile shadow-DOM wrapper #mirrorContent).
         function getUniqueSelector(el) {
             if (!el || el.id === 'mirrorContent') return '';
+            // Highest priority: exact 1-to-1 click ID stamped by CAPTURE_SCRIPT on the live DOM
+            const cid = el.getAttribute && el.getAttribute('data-ag-cid');
+            if (cid) {
+                return `[data-ag-cid="${CSS.escape(cid)}"]`;
+            }
             const directTestId = el.getAttribute && el.getAttribute('data-testid');
             if (directTestId) return `${el.nodeName.toLowerCase()}[data-testid="${CSS.escape(directTestId)}"]`;
             if (el.id && el.id !== 'mirrorContent' && !/^(base-ui-|:r)/.test(el.id)) {
@@ -2816,6 +2949,10 @@
         // Click Forwarding Logic
         async function forwardSnapshotClick(e) {
             if (!authToken) return;
+            // Prevent double-handling: clicks inside Shadow DOM bubble to chatContent too
+            if (e.currentTarget === chatContent && mirrorRoot && e.composedPath && e.composedPath().includes(mirrorRoot)) {
+                return;
+            }
 
             let target = e.target;
             if (!target || !(target instanceof Element)) return;
@@ -2824,7 +2961,10 @@
             let interactive = target;
             while (interactive && interactive !== chatContent && interactive.id !== 'snapshotHost') {
                 const tag = interactive.tagName.toLowerCase();
-                if (tag === 'button' || tag === 'a' || interactive.getAttribute('role') === 'button') {
+                const role = (interactive.getAttribute('role') || '').toLowerCase();
+                if (tag === 'button' || tag === 'a' ||
+                    role === 'button' || role === 'radio' || role === 'option' ||
+                    role === 'menuitem' || role === 'menuitemradio' || role === 'checkbox') {
                     target = interactive;
                     break;
                 }
@@ -2842,9 +2982,10 @@
             const selector = getUniqueSelector(target);
             const ariaLabel = (target.getAttribute('aria-label') || '').trim();
 
-            // Ignore container clicks
+            // Ignore container clicks & already-pending taps
             if (tag === 'div' && target.id === 'chatContent') return;
             if (target.id === 'snapshotHost') return;
+            if (target.classList.contains('ag-btn-pending')) return;
 
             // ── Copy button: copy message text to mobile clipboard ────────────────
             // Forwarding to the IDE only copies to the desktop clipboard. On mobile we
@@ -2854,7 +2995,7 @@
                 let textEl = null;
                 let searchEl = target.parentElement;
                 while (searchEl && searchEl !== chatContent) {
-                    textEl = searchEl.querySelector('.whitespace-pre-wrap');
+                    textEl = searchEl.querySelector('[data-testid="user-message-content"], [data-testid="planner-response-text"], .whitespace-pre-wrap');
                     if (textEl) break;
                     searchEl = searchEl.parentElement;
                 }
@@ -2895,15 +3036,17 @@
 
             console.log(`Click: "${text}" <${tag}> [${selector}]`);
 
-            // 2. Visual Feedback (Ripple effect)
-            const rect = target.getBoundingClientRect();
+            // 2. Instant optimistic feedback (pressed/pending state + ripple)
+            target.classList.add('ag-btn-pending');
+            const pendingFallbackTimer = setTimeout(() => target.classList.remove('ag-btn-pending'), 1800);
+
             const ripple = document.createElement('div');
             ripple.className = 'click-ripple';
             ripple.style.left = `${e.clientX}px`;
             ripple.style.top = `${e.clientY}px`;
             document.body.appendChild(ripple);
 
-            setTimeout(() => ripple.remove(), 1000);
+            setTimeout(() => ripple.remove(), 600);
 
             // 3. Send to server
             try {
@@ -2926,7 +3069,7 @@
                     postClickCooldownUntil = Date.now() + 5000;
                     if (isThumb) {
                         // Clear selection on all sibling thumb buttons, set on clicked one.
-                        const row = target.closest('[class*="flex"]');
+                        const row = target.closest('[data-testid="cascade-system-message-toolbar"], [class*="flex"]');
                         if (row) {
                             row.querySelectorAll('[aria-label]').forEach(btn => {
                                 if (/\b(thumb|good|bad)\b/i.test(btn.getAttribute('aria-label') || '')) {
@@ -2938,9 +3081,14 @@
                     }
                 } else {
                     console.warn('Click failed on server');
+                    showToast('Action could not be completed — try again', true);
                 }
             } catch (err) {
                 console.error('Network error sending click:', err);
+                showToast('Network error — check connection', true);
+            } finally {
+                clearTimeout(pendingFallbackTimer);
+                setTimeout(() => target.classList.remove('ag-btn-pending'), 250);
             }
         }
 

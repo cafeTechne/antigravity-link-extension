@@ -90,3 +90,38 @@ export interface ClickResult {
     error?: string;
     reason?: string;
 }
+
+export interface IdeBridgeCallbacks {
+    runCommand: (command: string, ...args: any[]) => Promise<boolean>;
+    openFile: (filePath: string, line?: number, column?: number) => Promise<boolean>;
+    addFileToChat: (filePath: string) => Promise<boolean>;
+    addCodeSnippet: (filePath: string, startLine: number, endLine: number, comment?: string) => Promise<boolean>;
+    getDiagnostics: (severity?: string, fileFilter?: string) => Promise<any>;
+    getOpenEditors: () => Promise<any>;
+    listTerminals: () => Promise<any>;
+    sendTerminalCommand: (text: string, name?: string, execute?: boolean) => Promise<any>;
+    readTerminalOutput: (name?: string, lines?: number, rawAnsi?: boolean) => Promise<any>;
+    getSettings: () => Promise<Record<string, unknown>>;
+    updateSetting: (key: string, value: unknown) => Promise<{ ok: boolean; error?: string }>;
+    // Phase 2: LSP & Git Diff
+    findSymbols?: (query: string) => Promise<any>;
+    getDocumentOutline?: (filePath: string) => Promise<any>;
+    goToDefinition?: (filePath: string, line: number, col: number) => Promise<any>;
+    findReferences?: (filePath: string, line: number, col: number, includeDeclaration?: boolean) => Promise<any>;
+    getHoverDocs?: (filePath: string, line: number, col: number) => Promise<any>;
+    renameSymbol?: (filePath: string, line: number, col: number, newName: string, apply?: boolean) => Promise<any>;
+    getFileDiff?: (filePath?: string, staged?: boolean) => Promise<any>;
+    // Phase 5: Debug Adapter & VS Code Tasks
+    getDebugState?: () => Promise<any>;
+    debugEvaluate?: (expression: string, frameId?: number) => Promise<any>;
+    listVscodeTasks?: () => Promise<any>;
+    runVscodeTask?: (name: string) => Promise<any>;
+    // Round 4 Phase 2: Full Git Ops & Workspace Search
+    gitStatus?: () => Promise<any>;
+    gitLog?: (maxEntries?: number) => Promise<any>;
+    gitStageFiles?: (files: string[]) => Promise<any>;
+    gitUnstageFiles?: (files: string[]) => Promise<any>;
+    gitCommit?: (message: string) => Promise<any>;
+    findFiles?: (glob: string, exclude?: string, maxResults?: number) => Promise<any>;
+    searchWorkspaceText?: (query: string, glob?: string, isRegex?: boolean, maxMatches?: number) => Promise<any>;
+}
