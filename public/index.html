@@ -1457,9 +1457,20 @@
             out = out.replace(/container-type\s*:\s*[^;}"']+;?/gi, '');
             return out.replace(/url\(([^)]+)\)/gi, (full, rawValue) => {
                 const raw = String(rawValue || '').trim();
+                const iconUrl = rewriteThemeSymbolUrl(raw);
+                if (iconUrl) return `url("${iconUrl}")`;
                 if (!isLocalAssetUrl(raw)) return full;
                 return `url("${TRANSPARENT_PIXEL}")`;
             });
+        }
+
+        function rewriteThemeSymbolUrl(urlValue) {
+            if (!urlValue) return null;
+            const normalized = String(urlValue).replace(/\\/g, '/');
+            const m = normalized.match(/\/extensions\/theme-symbols\/src\/([^?#"' )]+\.svg)/i);
+            if (!m || !m[1] || m[1].includes('..')) return null;
+            const tokenSuffix = authToken ? `?token=${encodeURIComponent(authToken)}` : '';
+            return `/theme-symbols/${m[1]}${tokenSuffix}`;
         }
 
         function sanitizeSnapshotHtml(htmlText) {
@@ -1467,6 +1478,8 @@
             let out = String(htmlText);
 
             out = out.replace(/\b(src|href)\s*=\s*(['"])([^'"]+)\2/gi, (full, attr, quote, value) => {
+                const iconUrl = rewriteThemeSymbolUrl(value);
+                if (iconUrl) return `${attr}=${quote}${iconUrl}${quote}`;
                 if (!isLocalAssetUrl(value)) return full;
                 return `${attr}=${quote}${TRANSPARENT_PIXEL}${quote}`;
             });

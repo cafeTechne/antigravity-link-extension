@@ -56,6 +56,7 @@ export class AntigravityServer {
     private wss?: WebSocketServer;
     private uploadsDir: string;
     private publicDir: string;
+    private themeSymbolsDir: string | null = null;
     private extensionPath: string;
     private storageDir: string;
     private workspaceRoot: string;
@@ -95,7 +96,7 @@ export class AntigravityServer {
         primarySendFn?: (message: string) => Promise<boolean>,
         getActiveCascadeIdFn?: () => Promise<string>,
         ideBridge?: IdeBridgeCallbacks,
-        options?: { storageDir?: string; ephemeralToken?: boolean; bindAddress?: string; initialToken?: string; tlsMinVersion?: string; requirePqc?: boolean }
+        options?: { storageDir?: string; ephemeralToken?: boolean; bindAddress?: string; initialToken?: string; tlsMinVersion?: string; requirePqc?: boolean; themeSymbolsDir?: string }
     ) {
         this.port = port;
         this.useHttps = useHttps;
@@ -104,6 +105,9 @@ export class AntigravityServer {
         this.ephemeralToken = Boolean(options?.ephemeralToken);
         this.tlsMinVersion = options?.tlsMinVersion === 'TLSv1.2' ? 'TLSv1.2' : 'TLSv1.3';
         this.requirePqc = Boolean(options?.requirePqc);
+        this.themeSymbolsDir = (options?.themeSymbolsDir && fs.existsSync(options.themeSymbolsDir))
+            ? path.resolve(options.themeSymbolsDir)
+            : null;
         this.primarySendFn = primarySendFn || null;
         this.getActiveCascadeIdFn = getActiveCascadeIdFn || null;
         this.ideBridge = ideBridge || null;
@@ -755,6 +759,24 @@ export class AntigravityServer {
         const router = Router();
 
         router.get('/ping', (_req, res) => res.send('pong'));
+
+        // Cross-platform local proxy for Antigravity IDE's built-in theme-symbols SVGs
+        // (avoids bundling proprietary icon assets in the extension/repo).
+        router.get('/theme-symbols/*', (req, res) => {
+            if (!this.themeSymbolsDir) return res.status(404).end();
+            const rawRel = String((req.params as any)[0] || '').replace(/\\/g, '/');
+            if (!rawRel || rawRel.includes('..') || !rawRel.toLowerCase().endsWith('.svg')) {
+                return res.status(403).end();
+            }
+            const resolved = path.resolve(this.themeSymbolsDir, rawRel);
+            if (!resolved.startsWith(this.themeSymbolsDir + path.sep)) {
+                return res.status(403).end();
+            }
+            if (!fs.existsSync(resolved)) return res.status(404).end();
+            res.setHeader('Content-Type', 'image/svg+xml');
+            res.setHeader('Cache-Control', 'public, max-age=86400');
+            return res.sendFile(resolved);
+        });
 
         router.get('/sys', (_req, res) => {
             res.json({

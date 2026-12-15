@@ -4,6 +4,7 @@ import { getActiveCascadeIdFromLs } from './services/ls-discovery';
 import { IdeBridgeCallbacks } from './types';
 import qrcode from 'qrcode';
 import os from 'os';
+import path from 'path';
 
 let server: AntigravityServer | null = null;
 let outputChannel: vscode.OutputChannel;
@@ -659,6 +660,9 @@ async function startServer(context: vscode.ExtensionContext) {
     if (!ephemeralToken) {
         try { keychainToken = await context.secrets.get('antigravityLink.authToken'); } catch { /* ignore */ }
     }
+    const themeSymbolsDir = vscode.env.appRoot
+        ? path.join(vscode.env.appRoot, 'extensions', 'theme-symbols', 'src')
+        : undefined;
     const newServer = new AntigravityServer(
         port,
         context.extensionPath,
@@ -668,7 +672,7 @@ async function startServer(context: vscode.ExtensionContext) {
         primarySendFn,
         getActiveCascadeIdFn,
         ideBridge,
-        { storageDir, ephemeralToken, bindAddress, initialToken: keychainToken, tlsMinVersion, requirePqc }
+        { storageDir, ephemeralToken, bindAddress, initialToken: keychainToken, tlsMinVersion, requirePqc, themeSymbolsDir }
     );
     if (!ephemeralToken && newServer.token) {
         Promise.resolve(context.secrets.store('antigravityLink.authToken', newServer.token)).catch(() => {});
