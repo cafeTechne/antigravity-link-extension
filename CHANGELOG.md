@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.1.2
+
+### Mobile UI & Icon Rendering
+- **Cross-platform file-type icons on mobile (Fixes #9, #10)**: Added an authenticated, path-traversal-safe `GET /theme-symbols/*` route serving `.svg` icons directly from `${vscode.env.appRoot}/extensions/theme-symbols/src/` (no bundled third-party assets, works across macOS, Linux, and Windows) and rewrote both Antigravity 2.x (`/symbols-icons/*.svg`) and 1.x (`/extensions/theme-symbols/src/*.svg`) icon URLs in `sanitizeSnapshotHtml` and `sanitizeSnapshotCss`. Thanks to `@jacobchoinyc` for reporting and diagnosing the issue.
+
 ## 1.1.1
 
 ### Packaging & Documentation

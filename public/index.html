@@ -10,49 +10,57 @@
     <link rel="manifest" href="manifest.json">
     <meta name="theme-color" content="#141218">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:opsz,wght,FILL,GRAD@20,400,0,0&display=block">
+    <link rel="stylesheet"
+        href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:opsz,wght,FILL,GRAD@20,400,0,0&display=block">
     <title>Antigravity Link</title>
     <style>
         /* ── MD3 Dark Baseline Color Tokens ──────────────────────────────── */
         :root {
-            --md-bg:          #141218;
-            --md-surf-lo:     #1d1b20;
-            --md-surf:        #211f26;
-            --md-surf-hi:     #2b2930;
-            --md-surf-xhi:    #36343b;
-            --md-on-surf:     #e6e1e5;
+            --md-bg: #141218;
+            --md-surf-lo: #1d1b20;
+            --md-surf: #211f26;
+            --md-surf-hi: #2b2930;
+            --md-surf-xhi: #36343b;
+            --md-on-surf: #e6e1e5;
             --md-on-surf-var: #cac4d0;
-            --md-outline:     #938f99;
+            --md-outline: #938f99;
             --md-outline-var: #49454f;
             /* Primary — blue matching Antigravity */
-            --md-primary:     #aac7ff;
-            --md-on-primary:  #0a305f;
-            --md-prim-cont:   #284777;
-            --md-on-prim-c:   #d6e3ff;
+            --md-primary: #aac7ff;
+            --md-on-primary: #0a305f;
+            --md-prim-cont: #284777;
+            --md-on-prim-c: #d6e3ff;
             /* Error */
-            --md-error:       #ffb4ab;
-            --md-err-cont:    #93000a;
+            --md-error: #ffb4ab;
+            --md-err-cont: #93000a;
             /* MD3 Shape tokens */
-            --md-r-xs:   4px;
-            --md-r-sm:   8px;
-            --md-r-md:   12px;
-            --md-r-lg:   16px;
-            --md-r-xl:   28px;
+            --md-r-xs: 4px;
+            --md-r-sm: 8px;
+            --md-r-md: 12px;
+            --md-r-lg: 16px;
+            --md-r-xl: 28px;
             --md-r-full: 50px;
             /* MD3 Elevation */
-            --md-elev1: 0 1px 2px rgba(0,0,0,.3), 0 2px 6px rgba(0,0,0,.15);
-            --md-elev2: 0 1px 2px rgba(0,0,0,.3), 0 4px 8px rgba(0,0,0,.2);
-            --md-elev3: 0 4px 8px rgba(0,0,0,.3), 0 8px 16px rgba(0,0,0,.2);
+            --md-elev1: 0 1px 2px rgba(0, 0, 0, .3), 0 2px 6px rgba(0, 0, 0, .15);
+            --md-elev2: 0 1px 2px rgba(0, 0, 0, .3), 0 4px 8px rgba(0, 0, 0, .2);
+            --md-elev3: 0 4px 8px rgba(0, 0, 0, .3), 0 8px 16px rgba(0, 0, 0, .2);
         }
 
         /* ── Reset ───────────────────────────────────────────────────────── */
-        *, *::before, *::after {
-            margin: 0; padding: 0;
+        *,
+        *::before,
+        *::after {
+            margin: 0;
+            padding: 0;
             box-sizing: border-box;
             -webkit-tap-highlight-color: transparent;
         }
 
-        html { height: 100%; height: 100dvh; overflow: hidden; }
+        html {
+            height: 100%;
+            height: 100dvh;
+            overflow: hidden;
+        }
 
         body {
             font-family: 'Google Sans', 'Roboto', system-ui, -apple-system, sans-serif;
@@ -98,10 +106,14 @@
             cursor: pointer;
             border-radius: var(--md-r-full);
         }
-        #connectivityBadge:active { background: rgba(255,255,255,.06); }
+
+        #connectivityBadge:active {
+            background: rgba(255, 255, 255, .06);
+        }
 
         #statusDot {
-            width: 8px; height: 8px;
+            width: 8px;
+            height: 8px;
             border-radius: 50%;
             background: var(--md-outline);
             flex-shrink: 0;
@@ -119,9 +131,12 @@
 
         /* ── MD3 Icon Button (44×44 visual, 48px touch target via padding) ── */
         .md-icon-btn {
-            width: 44px; height: 44px;
+            width: 44px;
+            height: 44px;
             border-radius: var(--md-r-full);
-            display: flex; align-items: center; justify-content: center;
+            display: flex;
+            align-items: center;
+            justify-content: center;
             background: transparent;
             border: none;
             color: var(--md-on-surf-var);
@@ -130,24 +145,34 @@
             overflow: hidden;
             flex-shrink: 0;
         }
+
         .md-icon-btn::after {
             content: '';
-            position: absolute; inset: 0;
+            position: absolute;
+            inset: 0;
             background: currentColor;
             opacity: 0;
             border-radius: inherit;
             pointer-events: none;
             transition: opacity 150ms;
         }
-        .md-icon-btn:active::after { opacity: 0.12; }
-        .md-icon-btn svg { pointer-events: none; }
+
+        .md-icon-btn:active::after {
+            opacity: 0.12;
+        }
+
+        .md-icon-btn svg {
+            pointer-events: none;
+        }
 
         /* ── Chat Area ───────────────────────────────────────────────────── */
         #chatContainer {
             flex: 1;
             overflow-y: auto;
-            overflow-x: hidden; /* fallback for older Safari */
-            overflow-x: clip;   /* preferred: no scroll-container side effect */
+            overflow-x: hidden;
+            /* fallback for older Safari */
+            overflow-x: clip;
+            /* preferred: no scroll-container side effect */
             -webkit-overflow-scrolling: touch;
             overscroll-behavior-y: contain;
             position: relative;
@@ -171,13 +196,19 @@
         }
 
         .spinner {
-            width: 40px; height: 40px;
+            width: 40px;
+            height: 40px;
             border-radius: 50%;
             border: 3px solid var(--md-outline-var);
             border-top-color: var(--md-primary);
             animation: md-spin 1s linear infinite;
         }
-        @keyframes md-spin { to { transform: rotate(360deg); } }
+
+        @keyframes md-spin {
+            to {
+                transform: rotate(360deg);
+            }
+        }
 
         /* ── Chips Bar (single-row horizontally scrollable mobile rail) ──── */
         #nativeStatusBar {
@@ -194,7 +225,10 @@
             -webkit-overflow-scrolling: touch;
             scrollbar-width: none;
         }
-        #nativeStatusBar::-webkit-scrollbar { display: none; }
+
+        #nativeStatusBar::-webkit-scrollbar {
+            display: none;
+        }
 
         .control-chip {
             display: inline-flex;
@@ -219,21 +253,27 @@
             touch-action: manipulation;
             -webkit-tap-highlight-color: transparent;
         }
+
         .control-chip::before {
             content: '';
             position: absolute;
             inset: -8px;
         }
+
         .control-chip::after {
             content: '';
-            position: absolute; inset: 0;
+            position: absolute;
+            inset: 0;
             background: currentColor;
             opacity: 0;
             border-radius: inherit;
             pointer-events: none;
             transition: opacity 150ms;
         }
-        .control-chip:active::after { opacity: 0.12; }
+
+        .control-chip:active::after {
+            opacity: 0.12;
+        }
 
         .control-chip .label {
             font-size: 10px;
@@ -250,23 +290,26 @@
         }
 
         .stop-chip {
-            border-color: rgba(255,180,171,.35);
-            background: rgba(147,0,10,.15);
+            border-color: rgba(255, 180, 171, .35);
+            background: rgba(147, 0, 10, .15);
             color: var(--md-error);
         }
+
         .task-chip {
-            border-color: rgba(245,191,80,.3);
-            background: rgba(245,158,11,.08);
+            border-color: rgba(245, 191, 80, .3);
+            background: rgba(245, 158, 11, .08);
             color: #fbbf24;
         }
+
         .walkthrough-chip {
-            border-color: rgba(167,139,250,.3);
-            background: rgba(124,58,237,.08);
+            border-color: rgba(167, 139, 250, .3);
+            background: rgba(124, 58, 237, .08);
             color: #a78bfa;
         }
+
         .plan-chip {
-            border-color: rgba(52,211,153,.3);
-            background: rgba(16,185,129,.08);
+            border-color: rgba(52, 211, 153, .3);
+            background: rgba(16, 185, 129, .08);
             color: #34d399;
         }
 
@@ -295,6 +338,7 @@
             transition: border-color 0.15s, background-color 0.15s;
             min-width: 0;
         }
+
         .md-field-wrap:focus-within {
             border-color: var(--md-primary);
             background: var(--md-surf-xhi);
@@ -317,11 +361,15 @@
             word-break: break-word;
             overflow-x: hidden;
         }
-        #messageInput::placeholder { color: var(--md-outline); }
+
+        #messageInput::placeholder {
+            color: var(--md-outline);
+        }
 
         /* Circular Send FAB */
         #sendBtn {
-            width: 42px; height: 42px;
+            width: 42px;
+            height: 42px;
             border-radius: var(--md-r-full);
             background: var(--md-primary);
             color: var(--md-on-primary);
@@ -336,25 +384,41 @@
             overflow: hidden;
             transition: transform 0.12s ease, opacity 0.15s ease, background-color 0.15s ease;
         }
-        #sendBtn:active { transform: scale(0.94); }
+
+        #sendBtn:active {
+            transform: scale(0.94);
+        }
+
         #sendBtn::after {
             content: '';
-            position: absolute; inset: 0;
+            position: absolute;
+            inset: 0;
             background: currentColor;
             opacity: 0;
             transition: opacity 150ms;
             pointer-events: none;
         }
-        #sendBtn:active::after { opacity: 0.12; }
-        #sendBtn:disabled { opacity: 0.38; box-shadow: none; }
-        #sendBtn svg { pointer-events: none; }
+
+        #sendBtn:active::after {
+            opacity: 0.12;
+        }
+
+        #sendBtn:disabled {
+            opacity: 0.38;
+            box-shadow: none;
+        }
+
+        #sendBtn svg {
+            pointer-events: none;
+        }
 
         /* ── Scroll-to-bottom FAB ────────────────────────────────────────── */
         #scrollToBottom {
             position: fixed;
             bottom: 118px;
             right: 16px;
-            width: 40px; height: 40px;
+            width: 40px;
+            height: 40px;
             border-radius: var(--md-r-full);
             background: rgba(43, 41, 48, 0.94);
             backdrop-filter: blur(8px);
@@ -368,12 +432,16 @@
             cursor: pointer;
             z-index: 200;
         }
-        #scrollToBottom.show { display: flex; }
+
+        #scrollToBottom.show {
+            display: flex;
+        }
 
         /* ── MD3 Dialogs (login, instances) ──────────────────────────────── */
         .modal-overlay {
-            position: fixed; inset: 0;
-            background: rgba(0,0,0,.72);
+            position: fixed;
+            inset: 0;
+            background: rgba(0, 0, 0, .72);
             backdrop-filter: blur(8px);
             -webkit-backdrop-filter: blur(8px);
             display: none;
@@ -381,7 +449,10 @@
             align-items: center;
             z-index: 2000;
         }
-        .modal-overlay.show { display: flex; }
+
+        .modal-overlay.show {
+            display: flex;
+        }
 
         .md-dialog {
             background: var(--md-surf-hi);
@@ -411,8 +482,15 @@
             margin-bottom: 16px;
             outline: none;
         }
-        .md-outlined-field:focus { border-color: var(--md-primary); border-width: 2px; }
-        .md-outlined-field::placeholder { color: var(--md-outline); }
+
+        .md-outlined-field:focus {
+            border-color: var(--md-primary);
+            border-width: 2px;
+        }
+
+        .md-outlined-field::placeholder {
+            color: var(--md-outline);
+        }
 
         .md-filled-btn {
             width: 100%;
@@ -429,15 +507,20 @@
             position: relative;
             overflow: hidden;
         }
+
         .md-filled-btn::after {
             content: '';
-            position: absolute; inset: 0;
+            position: absolute;
+            inset: 0;
             background: #000;
             opacity: 0;
             transition: opacity 150ms;
             pointer-events: none;
         }
-        .md-filled-btn:active::after { opacity: 0.12; }
+
+        .md-filled-btn:active::after {
+            opacity: 0.12;
+        }
 
         .md-dialog-row {
             display: flex;
@@ -456,8 +539,11 @@
             cursor: pointer;
             padding: 8px;
             border-radius: var(--md-r-xs);
-            min-width: 48px; min-height: 48px;
-            display: flex; align-items: center; justify-content: center;
+            min-width: 48px;
+            min-height: 48px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
         }
 
         #instancesList {
@@ -470,16 +556,22 @@
 
         /* ── MD3 Bottom Sheets ───────────────────────────────────────────── */
         #sheetOverlay {
-            position: fixed; inset: 0;
-            background: rgba(0,0,0,.5);
+            position: fixed;
+            inset: 0;
+            background: rgba(0, 0, 0, .5);
             display: none;
             z-index: 2000;
         }
-        #sheetOverlay.show { display: block; }
+
+        #sheetOverlay.show {
+            display: block;
+        }
 
         .bottom-sheet {
             position: fixed;
-            bottom: 0; left: 0; right: 0;
+            bottom: 0;
+            left: 0;
+            right: 0;
             background: var(--md-surf-lo);
             border-top-left-radius: 28px;
             border-top-right-radius: 28px;
@@ -492,13 +584,17 @@
             display: flex;
             flex-direction: column;
         }
-        .bottom-sheet.show { transform: translateY(0); }
+
+        .bottom-sheet.show {
+            transform: translateY(0);
+        }
 
         /* MD3 drag handle */
         .bottom-sheet::before {
             content: '';
             display: block;
-            width: 32px; height: 4px;
+            width: 32px;
+            height: 4px;
             background: var(--md-outline-var);
             border-radius: 2px;
             margin: 12px auto 0;
@@ -521,16 +617,22 @@
         }
 
         .sheet-close {
-            width: 40px; height: 40px;
+            width: 40px;
+            height: 40px;
             border-radius: var(--md-r-full);
             background: transparent;
             border: none;
             color: var(--md-on-surf-var);
             font-size: 22px;
             cursor: pointer;
-            display: flex; align-items: center; justify-content: center;
+            display: flex;
+            align-items: center;
+            justify-content: center;
         }
-        .sheet-close:active { background: rgba(202,196,208,.12); }
+
+        .sheet-close:active {
+            background: rgba(202, 196, 208, .12);
+        }
 
         .sheet-list {
             overflow-y: auto;
@@ -550,15 +652,20 @@
             position: relative;
             overflow: hidden;
         }
+
         .option-item::after {
             content: '';
-            position: absolute; inset: 0;
+            position: absolute;
+            inset: 0;
             background: currentColor;
             opacity: 0;
             transition: opacity 150ms;
             pointer-events: none;
         }
-        .option-item:active::after { opacity: 0.08; }
+
+        .option-item:active::after {
+            opacity: 0.08;
+        }
 
         .content-sheet-body {
             flex: 1;
@@ -574,16 +681,25 @@
         /* ── Click ripple (visual feedback for mirror taps) ──────────────── */
         .click-ripple {
             position: fixed;
-            width: 28px; height: 28px;
-            background: rgba(170,199,255,.55);
+            width: 28px;
+            height: 28px;
+            background: rgba(170, 199, 255, .55);
             border-radius: 50%;
             pointer-events: none;
             animation: click-ripple-kf 0.5s ease-out forwards;
             z-index: 9999;
         }
+
         @keyframes click-ripple-kf {
-            0%   { transform: translate(-50%,-50%) scale(0); opacity: 0.9; }
-            100% { transform: translate(-50%,-50%) scale(2.5); opacity: 0; }
+            0% {
+                transform: translate(-50%, -50%) scale(0);
+                opacity: 0.9;
+            }
+
+            100% {
+                transform: translate(-50%, -50%) scale(2.5);
+                opacity: 0;
+            }
         }
 
         /* ── Toast notification ─────────────────────────────────────────── */
@@ -594,7 +710,7 @@
             transform: translateX(-50%) translateY(20px);
             background: var(--md-surf-var, #2a2730);
             color: var(--md-on-surf, #e6e1e5);
-            border: 1px solid rgba(255,255,255,0.1);
+            border: 1px solid rgba(255, 255, 255, 0.1);
             border-radius: 24px;
             padding: 10px 20px;
             font-size: 14px;
@@ -603,16 +719,18 @@
             max-width: calc(100vw - 48px);
             overflow: hidden;
             text-overflow: ellipsis;
-            box-shadow: 0 4px 16px rgba(0,0,0,0.4);
+            box-shadow: 0 4px 16px rgba(0, 0, 0, 0.4);
             opacity: 0;
             pointer-events: none;
             transition: opacity 0.2s ease, transform 0.2s ease;
             z-index: 9100;
         }
+
         #toast.show {
             opacity: 1;
             transform: translateX(-50%) translateY(0);
         }
+
         #toast.toast-error {
             border-color: var(--md-error, #f2b8b5);
             color: var(--md-error, #f2b8b5);
@@ -621,9 +739,11 @@
         /* ── Debug Log ───────────────────────────────────────────────────── */
         #debugLog {
             position: fixed;
-            top: 72px; left: 12px; right: 12px;
+            top: 72px;
+            left: 12px;
+            right: 12px;
             max-height: 200px;
-            background: rgba(0,0,0,.92);
+            background: rgba(0, 0, 0, .92);
             border-radius: var(--md-r-md);
             border: 1px solid var(--md-outline-var);
             color: #4ade80;
@@ -646,22 +766,20 @@
             <div id="statusDot" aria-hidden="true"></div>
             <span id="statusText">CONNECTING</span>
         </div>
-        <button class="md-icon-btn" id="instancesBtn"
-            aria-label="Switch active instance" data-i18n-aria="ariaSwitchInstance">
-            <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor"
-                stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                <rect width="14" height="10" x="2" y="3" rx="2"/>
-                <path d="M8 21h8m-4-4v4"/>
-                <rect width="8" height="6" x="14" y="11" rx="1"/>
+        <button class="md-icon-btn" id="instancesBtn" aria-label="Switch active instance"
+            data-i18n-aria="ariaSwitchInstance">
+            <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+                stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <rect width="14" height="10" x="2" y="3" rx="2" />
+                <path d="M8 21h8m-4-4v4" />
+                <rect width="8" height="6" x="14" y="11" rx="1" />
             </svg>
         </button>
     </header>
 
     <!-- Chat Mirror Area -->
     <main id="chatContainer">
-        <div id="chatContent"
-            role="region" aria-live="polite"
-            aria-label="Antigravity conversation"
+        <div id="chatContent" role="region" aria-live="polite" aria-label="Antigravity conversation"
             data-i18n-aria="ariaConversation">
             <div class="loading">
                 <div class="spinner" aria-hidden="true"></div>
@@ -672,17 +790,17 @@
 
     <!-- MD3 Chips / Control Bar -->
     <nav id="nativeStatusBar" aria-label="Controls">
-        <div id="modelChip" class="control-chip" role="button" tabindex="0"
-            aria-label="Change model" data-i18n-aria="ariaChangeModel">
+        <div id="modelChip" class="control-chip" role="button" tabindex="0" aria-label="Change model"
+            data-i18n-aria="ariaChangeModel">
             <span class="label" data-i18n="chipModel">MODEL</span>
             <span id="modelVal">...</span>
         </div>
-        <div id="stopChip" class="control-chip stop-chip" role="button" tabindex="0"
-            aria-label="Stop generation" data-i18n-aria="ariaStopGeneration" style="display:none">
+        <div id="stopChip" class="control-chip stop-chip" role="button" tabindex="0" aria-label="Stop generation"
+            data-i18n-aria="ariaStopGeneration" style="display:none">
             <span data-i18n="chipStop">&#9632; STOP</span>
         </div>
-        <div id="taskChip" class="control-chip task-chip" role="button" tabindex="0"
-            aria-label="View task" data-i18n-aria="ariaViewTask">
+        <div id="taskChip" class="control-chip task-chip" role="button" tabindex="0" aria-label="View task"
+            data-i18n-aria="ariaViewTask">
             <span class="label" data-i18n="chipTaskLabel">TASK</span>
             <span id="taskVal" data-i18n="chipTaskValue">Task</span>
         </div>
@@ -700,69 +818,59 @@
 
     <!-- MD3 Input Bar -->
     <div class="md-input-bar">
-        <button id="uploadBtn" class="md-icon-btn"
-            aria-label="Upload file" data-i18n-aria="ariaUploadFile">
-            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor"
-                stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                <path d="m21.44 11.05-9.19 9.19a6 6 0 0 1-8.49-8.49l8.57-8.57A4 4 0 1 1 18 8.84l-8.59 8.51a2 2 0 0 1-2.83-2.83l8.49-8.48"/>
+        <button id="uploadBtn" class="md-icon-btn" aria-label="Upload file" data-i18n-aria="ariaUploadFile">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"
+                stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path
+                    d="m21.44 11.05-9.19 9.19a6 6 0 0 1-8.49-8.49l8.57-8.57A4 4 0 1 1 18 8.84l-8.59 8.51a2 2 0 0 1-2.83-2.83l8.49-8.48" />
             </svg>
         </button>
-        <button id="micBtn" class="md-icon-btn"
-            aria-label="Voice input" data-i18n-aria="ariaVoiceInput">
-            <svg id="micIcon" width="20" height="20" viewBox="0 0 24 24" fill="none"
-                stroke="currentColor" stroke-width="2.5" stroke-linecap="round"
-                stroke-linejoin="round" aria-hidden="true">
-                <path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3Z"/>
-                <path d="M19 10v2a7 7 0 0 1-14 0v-2"/>
-                <line x1="12" y1="19" x2="12" y2="22"/>
+        <button id="micBtn" class="md-icon-btn" aria-label="Voice input" data-i18n-aria="ariaVoiceInput">
+            <svg id="micIcon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3Z" />
+                <path d="M19 10v2a7 7 0 0 1-14 0v-2" />
+                <line x1="12" y1="19" x2="12" y2="22" />
             </svg>
         </button>
         <input type="file" id="fileInput" style="display:none" aria-hidden="true">
         <div class="md-field-wrap">
-            <textarea id="messageInput"
-                rows="1"
-                placeholder="Message Antigravity..."
-                aria-label="Message input"
-                data-i18n-aria="ariaMessageInput"
-                aria-multiline="true"></textarea>
+            <textarea id="messageInput" rows="1" placeholder="Message Antigravity..." aria-label="Message input"
+                data-i18n-aria="ariaMessageInput" aria-multiline="true"></textarea>
         </div>
         <button id="sendBtn" aria-label="Send message" data-i18n-aria="ariaSendMessage">
-            <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor"
-                stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                <line x1="22" y1="2" x2="11" y2="13"/>
-                <polygon points="22 2 15 22 11 13 2 9 22 2"/>
+            <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"
+                stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <line x1="22" y1="2" x2="11" y2="13" />
+                <polygon points="22 2 15 22 11 13 2 9 22 2" />
             </svg>
         </button>
     </div>
 
     <!-- Scroll-to-bottom FAB -->
-    <button id="scrollToBottom"
-        aria-label="Scroll to bottom" data-i18n-aria="ariaScrollToBottom">
-        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor"
-            stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-            <path d="M12 5v14"/><path d="m19 12-7 7-7-7"/>
+    <button id="scrollToBottom" aria-label="Scroll to bottom" data-i18n-aria="ariaScrollToBottom">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"
+            stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M12 5v14" />
+            <path d="m19 12-7 7-7-7" />
         </svg>
     </button>
 
     <!-- Login Dialog -->
-    <div class="modal-overlay" id="loginModal"
-        role="dialog" aria-modal="true" aria-labelledby="loginTitle">
+    <div class="modal-overlay" id="loginModal" role="dialog" aria-modal="true" aria-labelledby="loginTitle">
         <div class="md-dialog">
             <h2 class="md-dialog-title" id="loginTitle" data-i18n="identityTitle">🔐 Identity</h2>
-            <input type="password" class="md-outlined-field" id="tokenInput"
-                placeholder="Access Token" autocomplete="off"
-                data-i18n-placeholder="accessToken" aria-label="Access token">
+            <input type="password" class="md-outlined-field" id="tokenInput" placeholder="Access Token"
+                autocomplete="off" data-i18n-placeholder="accessToken" aria-label="Access token">
             <button class="md-filled-btn" id="loginBtn" data-i18n="authorize">Authorize</button>
         </div>
     </div>
 
     <!-- Instances Dialog -->
-    <div class="modal-overlay" id="instancesModal"
-        role="dialog" aria-modal="true" aria-labelledby="instancesTitle">
+    <div class="modal-overlay" id="instancesModal" role="dialog" aria-modal="true" aria-labelledby="instancesTitle">
         <div class="md-dialog">
             <div class="md-dialog-row">
-                <h3 class="md-dialog-title" id="instancesTitle"
-                    style="margin:0;font-size:20px;"
+                <h3 class="md-dialog-title" id="instancesTitle" style="margin:0;font-size:20px;"
                     data-i18n="activeInstances">Active Instances</h3>
                 <button class="md-text-btn" id="closeInstancesBtn" aria-label="Close">✕</button>
             </div>
@@ -774,8 +882,7 @@
     <div id="sheetOverlay" role="presentation"></div>
 
     <!-- Options Bottom Sheet -->
-    <div id="optionsSheet" class="bottom-sheet"
-        role="dialog" aria-modal="true" aria-labelledby="sheetTitle">
+    <div id="optionsSheet" class="bottom-sheet" role="dialog" aria-modal="true" aria-labelledby="sheetTitle">
         <div class="sheet-header">
             <h3 id="sheetTitle" class="sheet-title" data-i18n="sheetOptions">Options</h3>
             <button id="sheetClose" class="sheet-close" aria-label="Close">&times;</button>
@@ -784,8 +891,7 @@
     </div>
 
     <!-- Content Bottom Sheet -->
-    <div id="contentSheet" class="bottom-sheet"
-        role="dialog" aria-modal="true" aria-labelledby="contentSheetTitle">
+    <div id="contentSheet" class="bottom-sheet" role="dialog" aria-modal="true" aria-labelledby="contentSheetTitle">
         <div class="sheet-header">
             <h3 id="contentSheetTitle" class="sheet-title" data-i18n="sheetContent">Content</h3>
             <button id="contentSheetClose" class="sheet-close" aria-label="Close">&times;</button>
@@ -1467,7 +1573,7 @@
         function rewriteThemeSymbolUrl(urlValue) {
             if (!urlValue) return null;
             const normalized = String(urlValue).replace(/\\/g, '/');
-            const m = normalized.match(/\/extensions\/theme-symbols\/src\/([^?#"' )]+\.svg)/i);
+            const m = normalized.match(/(?:\/extensions\/theme-symbols\/src\/|^\/symbols-icons\/|\/symbols-icons\/)([^?#"' )]+\.svg)/i);
             if (!m || !m[1] || m[1].includes('..')) return null;
             const tokenSuffix = authToken ? `?token=${encodeURIComponent(authToken)}` : '';
             return `/theme-symbols/${m[1]}${tokenSuffix}`;
@@ -2525,7 +2631,7 @@
 
                 if (!res.ok) {
                     let reason = `Send failed (${res.status})`;
-                    try { const d = await res.json(); reason = d.reason || reason; } catch {}
+                    try { const d = await res.json(); reason = d.reason || reason; } catch { }
                     const msg = reason === 'editor_not_found'
                         ? 'Input not found — is Antigravity chat open?'
                         : `Send failed: ${reason}`;
@@ -3297,7 +3403,7 @@
                     method: 'POST',
                     headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${authToken}` },
                     body: JSON.stringify({ selector: '__dismiss_menu__' })
-                }).catch(() => {});
+                }).catch(() => { });
             }
             pendingMenuClick = false;
             pendingMenuAttempts = 0;
@@ -3403,7 +3509,7 @@
 
             const typePat = type === 'task' ? /\btask\b/i
                 : type === 'walkthrough' ? /\bwalkthrough\b/i
-                : /\b(?:plan|implementation)\b/i;
+                    : /\b(?:plan|implementation)\b/i;
 
             // Priority 1: dialogs/modals/regions with the type word in their label or content
             for (const el of Array.from(temp.querySelectorAll(
