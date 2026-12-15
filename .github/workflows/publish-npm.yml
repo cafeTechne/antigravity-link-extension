@@ -34,6 +34,9 @@ jobs:
           npm run bundle
           npm test
 
+      - name: Remove translated READMEs so npm renders canonical README.md
+        run: rm -f README.*.md
+
       - name: Publish to npm via OIDC Trusted Publishing
         run: |
           PKG_NAME="$(node -p "require('./package.json').name")"
@@ -41,5 +44,5 @@ jobs:
           if npm view "${PKG_NAME}@${PKG_VERSION}" version >/dev/null 2>&1; then
             echo "npm package ${PKG_NAME}@${PKG_VERSION} already exists; skipping publish."
           else
-            npm publish --provenance --access public --loglevel verbose
+            npm publish --provenance --access public
           fi

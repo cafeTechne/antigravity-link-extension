@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.1.1
+
+### Packaging & Documentation
+- **npm README rendering fix**: Excludes translated `README.*.md` files during `publish-npm.yml` so npmjs.com always renders the canonical English `README.md` instead of the last alphabetically sorted translation (`README.zh-TW.md`).
+- **Automated OIDC Trusted Publishing**: Added GitHub Actions OIDC release pipelines for both Open VSX (`publish-openvsx.yml`) and npm (`publish-npm.yml` with Sigstore provenance) plus CI (`ci.yml`).
+
 ## 1.1.0
 
 ### Security Hardening & Post-Quantum Hybrid Cryptography
