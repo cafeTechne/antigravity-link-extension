@@ -133,6 +133,7 @@
     },
     "scripts": {
         "vscode:prepublish": "npm run typecheck && npm run bundle",
+        "prepublishOnly": "npm run typecheck && npm run bundle",
         "compile": "tsc -p ./",
         "watch": "tsc -watch -p ./",
         "typecheck": "tsc -p ./ --noEmit",
