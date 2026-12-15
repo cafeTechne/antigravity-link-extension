@@ -41,5 +41,5 @@ jobs:
           if npm view "${PKG_NAME}@${PKG_VERSION}" version >/dev/null 2>&1; then
             echo "npm package ${PKG_NAME}@${PKG_VERSION} already exists; skipping publish."
           else
-            npm publish --provenance --access public
+            npm publish --provenance --access public --loglevel verbose
           fi

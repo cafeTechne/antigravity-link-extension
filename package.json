@@ -26,7 +26,7 @@
     "publisher": "cafetechne",
     "repository": {
         "type": "git",
-        "url": "https://github.com/cafeTechne/antigravity-link-extension"
+        "url": "git+https://github.com/cafeTechne/antigravity-link-extension.git"
     },
     "activationEvents": [
         "onStartupFinished",
