@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.1.3
+
+### MCP Reliability Fixes
+- **Fixed `set_model` with `reasoningLevel` (`reasoning_level_not_found` / empty `availableLevels`)**: Removed the premature `targetRow.click()` that closed Base-UI's effort submenu before reading levels, replaced fixed 300 ms sleeps with DOM polling (`waitForCondition` + `ArrowRight` fallback) in both `setModel` and `getModelReasoningLevels`, prioritized exact level matching (so `"High"` cannot accidentally match `"Extra High"`), and added a graceful fallback to the model's default effort level if the submenu fails to open.
+- **Fixed premature `completed` status in `poll_task` / `wait_for_completion` / `delegate_task`**: Added detection for Antigravity's active background task/timer banner (`.shimmer-text-content`, e.g., `"Waiting for 30m timer, 1 task running"`), required 3 consecutive idle polls (~4.5 s) with stable text before declaring completion, enabled `requireStart` with a 15 s startup grace window on `delegate_task`, and exposed live `phase` + `backgroundStatus` fields in `poll_task` and `get_conversation`.
+
 ## 1.1.2
 
 ### Mobile UI & Icon Rendering

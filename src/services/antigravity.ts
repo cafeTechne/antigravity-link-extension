@@ -11,8 +11,21 @@ const GENERATION_PROBE_SCRIPT = `(() => {
         // and is only visible (offsetParent !== null) while generation is active.
         const cancelBtn = document.querySelector('[data-tooltip-id="input-send-button-cancel-tooltip"]');
         const isGenerating = !!(cancelBtn && cancelBtn.offsetParent !== null);
+        const shimmerEls = Array.from(document.querySelectorAll('.animate-shimmer-text .shimmer-text-content, .shimmer-text-content'));
+        let backgroundStatus = null;
+        for (let i = shimmerEls.length - 1; i >= 0; i--) {
+            const el = shimmerEls[i];
+            if (!el || el.offsetParent === null) continue;
+            const t = (el.textContent || '').replace(/\\s+/g, ' ').trim();
+            if (t && /\\b(?:tasks?\\s+running|waiting\\s+for\\b|running\\s+command|in\\s+progress|working\\b|timer\\b)/i.test(t)) {
+                backgroundStatus = t;
+                break;
+            }
+        }
         return {
             isGenerating,
+            hasActiveBackgroundTasks: !!backgroundStatus,
+            backgroundStatus,
             cancelBtnFound: !!cancelBtn,
             cancelBtnVisible: isGenerating,
             cancelBtnAria: cancelBtn ? (cancelBtn.getAttribute('aria-label') || '') : null
@@ -437,6 +450,8 @@ async function captureSnapshotInternal(cdp: CDPConnection): Promise<SnapshotDebu
                     const probeVal = probeResult?.result?.value;
                     if (probeVal && !probeVal.error) {
                         (snapshot as any).isGenerating = probeVal.isGenerating ?? false;
+                        (snapshot as any).hasActiveBackgroundTasks = Boolean(probeVal.hasActiveBackgroundTasks);
+                        (snapshot as any).backgroundStatus = probeVal.backgroundStatus || null;
                     }
                 } catch { /* generation probe is best-effort */ }
 
@@ -1187,9 +1202,26 @@ export async function setModel(cdp: CDPConnection, model: string, reasoningLevel
             if (trigger.getAttribute('aria-expanded') === 'true') trigger.click();
         };
 
+        const getVisibleMenus = () => Array.from(document.querySelectorAll('[data-base-ui-portal] [role="menu"]'))
+            .filter(m => { const r = m.getBoundingClientRect(); return r.width > 0 && r.height > 0; });
+
+        const waitForCondition = async (fn, timeoutMs = 1200, intervalMs = 50) => {
+            const deadline = Date.now() + timeoutMs;
+            while (Date.now() < deadline) {
+                const val = fn();
+                if (val) return val;
+                await new Promise(r => setTimeout(r, intervalMs));
+            }
+            return fn();
+        };
+
         if (trigger.getAttribute('aria-expanded') !== 'true') {
             trigger.click();
-            await new Promise(r => setTimeout(r, 250));
+            await waitForCondition(() => {
+                const r = Array.from(document.querySelectorAll('[data-testid="model-selector-effort-group-row"], [data-base-ui-portal] [role="menuitem"]'))
+                    .filter(el => { const b = el.getBoundingClientRect(); return b.width > 0 && b.height > 0; });
+                return r.length > 0 ? r : null;
+            }, 1200, 50);
         }
 
         const rows = Array.from(document.querySelectorAll('[data-testid="model-selector-effort-group-row"], [data-base-ui-portal] [role="menuitem"]'))
@@ -1209,7 +1241,8 @@ export async function setModel(cdp: CDPConnection, model: string, reasoningLevel
             return { ok: false, reason: 'model_not_found', requested: ${safeModel} };
         }
 
-        // If a reasoning/effort level is requested and the row opens a submenu, open it and select the level
+        // If a reasoning/effort level is requested and the row opens a submenu, hover / ArrowRight
+        // (do NOT click targetRow first — clicking selects the default level and closes the menu!).
         if (wantedLevel && targetRow.getAttribute('aria-haspopup') === 'menu') {
             const rect = targetRow.getBoundingClientRect();
             const opts = { bubbles: true, cancelable: true, clientX: rect.left + rect.width / 2, clientY: rect.top + rect.height / 2 };
@@ -1217,36 +1250,57 @@ export async function setModel(cdp: CDPConnection, model: string, reasoningLevel
             targetRow.dispatchEvent(new PointerEvent('pointermove', opts));
             targetRow.dispatchEvent(new MouseEvent('mouseenter', opts));
             targetRow.dispatchEvent(new MouseEvent('mouseover', opts));
-            targetRow.click();
-            await new Promise(r => setTimeout(r, 300));
 
-            const menus = Array.from(document.querySelectorAll('[data-base-ui-portal] [role="menu"]'))
-                .filter(m => { const r = m.getBoundingClientRect(); return r.width > 0 && r.height > 0; });
-            // Submenu is typically the last/newest open menu
-            const subItems = menus.length > 1
-                ? Array.from(menus[menus.length - 1].querySelectorAll('[role="menuitem"], [role="menuitemradio"], button'))
-                : Array.from(document.querySelectorAll('[data-base-ui-portal] [role="menuitemradio"], [data-base-ui-portal] [role="menuitem"]'));
+            const findSubmenuItems = () => {
+                const menus = getVisibleMenus();
+                if (menus.length < 2) return null;
+                const items = Array.from(menus[menus.length - 1].querySelectorAll('[role="menuitem"], [role="menuitemradio"], button'))
+                    .filter(el => { const r = el.getBoundingClientRect(); return r.width > 0 && r.height > 0 && el !== targetRow; });
+                return items.length > 0 ? items : null;
+            };
 
-            const visibleSub = subItems.filter(el => {
-                const r = el.getBoundingClientRect();
-                return r.width > 0 && r.height > 0 && el !== targetRow;
-            });
-
-            const levelEl = visibleSub.find(el => {
-                const txt = (el.innerText || el.textContent || '').replace(/\\s+/g, ' ').trim().toLowerCase();
-                return txt === wantedLevel || txt.startsWith(wantedLevel + ' ') || txt.includes(wantedLevel);
-            });
-
-            if (levelEl) {
-                levelEl.click();
-                await new Promise(r => setTimeout(r, 200));
-                const after = (trigger.innerText || trigger.textContent || '').replace(/\\s+/g, ' ').trim();
-                return { ok: true, before, after, selectedLevel: (levelEl.innerText || '').replace(/\\s+/g, ' ').trim() };
+            let visibleSub = await waitForCondition(findSubmenuItems, 500, 50);
+            if (!visibleSub) {
+                targetRow.focus();
+                targetRow.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight', code: 'ArrowRight', keyCode: 39, bubbles: true }));
+                visibleSub = await waitForCondition(findSubmenuItems, 1000, 50);
             }
 
-            const availableLevels = visibleSub.map(el => (el.innerText || '').replace(/\\s+/g, ' ').trim()).filter(Boolean);
-            dismiss();
-            return { ok: false, reason: 'reasoning_level_not_found', requestedLevel: ${safeLevel}, availableLevels };
+            if (visibleSub && visibleSub.length > 0) {
+                const levelEl = visibleSub.find(el => {
+                    const txt = (el.innerText || el.textContent || '').replace(/\\s+/g, ' ').trim().toLowerCase();
+                    return txt === wantedLevel;
+                }) || visibleSub.find(el => {
+                    const txt = (el.innerText || el.textContent || '').replace(/\\s+/g, ' ').trim().toLowerCase();
+                    return txt.startsWith(wantedLevel + ' ') || txt.includes(wantedLevel);
+                });
+
+                if (levelEl) {
+                    const selectedLevel = (levelEl.innerText || '').replace(/\\s+/g, ' ').trim();
+                    levelEl.click();
+                    await new Promise(r => setTimeout(r, 200));
+                    const after = (trigger.innerText || trigger.textContent || '').replace(/\\s+/g, ' ').trim();
+                    return { ok: true, before, after, selectedLevel };
+                }
+
+                const availableLevels = visibleSub.map(el => (el.innerText || '').replace(/\\s+/g, ' ').trim()).filter(Boolean);
+                dismiss();
+                return { ok: false, reason: 'reasoning_level_not_found', requestedLevel: ${safeLevel}, availableLevels };
+            }
+
+            // Fallback: if the submenu failed to open, select the model at its default level instead of failing
+            targetRow.click();
+            await new Promise(r => setTimeout(r, 200));
+            const after = (trigger.innerText || trigger.textContent || '').replace(/\\s+/g, ' ').trim();
+            return {
+                ok: true,
+                before,
+                after,
+                selectedLevel: null,
+                requestedLevel: ${safeLevel},
+                fallbackUsed: true,
+                warning: 'Effort submenu did not open; selected model with default effort level.'
+            };
         }
 
         // Direct click on the model row
@@ -1802,21 +1856,28 @@ export async function getModelReasoningLevels(cdp: CDPConnection, model: string)
         row.dispatchEvent(new PointerEvent('pointermove', opts));
         row.dispatchEvent(new MouseEvent('mouseenter', opts));
         row.dispatchEvent(new MouseEvent('mouseover', opts));
-        await new Promise(r => setTimeout(r, 300));
-        let menus = Array.from(document.querySelectorAll('[data-base-ui-portal] [role="menu"]'))
-            .filter(m => { const r = m.getBoundingClientRect(); return r.width > 0 && r.height > 0; });
-        if (menus.length < 2) {
+        const waitForSubmenu = async (timeoutMs = 800, intervalMs = 50) => {
+            const deadline = Date.now() + timeoutMs;
+            while (Date.now() < deadline) {
+                const ms = Array.from(document.querySelectorAll('[data-base-ui-portal] [role="menu"]'))
+                    .filter(m => { const r = m.getBoundingClientRect(); return r.width > 0 && r.height > 0; });
+                if (ms.length >= 2) {
+                    const items = Array.from(ms[ms.length - 1].querySelectorAll('[role="menuitem"], [role="menuitemradio"], button'))
+                        .filter(el => { const r = el.getBoundingClientRect(); return r.width > 0 && r.height > 0; });
+                    if (items.length > 0) return items;
+                }
+                await new Promise(r => setTimeout(r, intervalMs));
+            }
+            return null;
+        };
+        let subItems = await waitForSubmenu(500, 50);
+        if (!subItems) {
             row.focus();
             row.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight', code: 'ArrowRight', keyCode: 39, bubbles: true }));
-            await new Promise(r => setTimeout(r, 250));
-            menus = Array.from(document.querySelectorAll('[data-base-ui-portal] [role="menu"]'))
-                .filter(m => { const r = m.getBoundingClientRect(); return r.width > 0 && r.height > 0; });
+            subItems = await waitForSubmenu(1000, 50);
         }
-        const levels = menus.length > 1
-            ? Array.from(menus[menus.length - 1].querySelectorAll('[role="menuitem"], [role="menuitemradio"], button'))
-                .filter(el => { const r = el.getBoundingClientRect(); return r.width > 0 && r.height > 0; })
-                .map(el => (el.innerText || '').replace(/\\s+/g, ' ').trim())
-                .filter(Boolean)
+        const levels = subItems
+            ? subItems.map(el => (el.innerText || '').replace(/\\s+/g, ' ').trim()).filter(Boolean)
             : [];
         dismiss();
         return { ok: true, model: row.getAttribute('data-model-base') || ${safeModel}, levels };

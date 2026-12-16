@@ -30,7 +30,7 @@ const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 
 const BASE_URL = (process.env.AG_BRIDGE_URL || 'https://127.0.0.1:3000').replace(/\/$/, '');
-const SERVER_VERSION = '1.1.2';
+const SERVER_VERSION = '1.1.3';
 const PQ_TLS_GROUPS = (() => {
   try {
     tls.createSecureContext({ ecdhCurve: 'X25519MLKEM768:X25519:P-256' });
@@ -452,6 +452,18 @@ function extractPendingActions(html) {
   return actions;
 }
 
+function extractActiveBackgroundStatus(html) {
+  if (!html) return null;
+  const matches = [...String(html).matchAll(/<span[^>]*class=["'][^"']*shimmer-text-content[^"']*["'][^>]*>([\s\S]*?)<\/span>/gi)];
+  for (let i = matches.length - 1; i >= 0; i--) {
+    const text = htmlToText(matches[i][1]).trim();
+    if (text && /\b(?:tasks?\s+running|waiting\s+for\b|running\s+command|in\s+progress|working\b|timer\b)/i.test(text)) {
+      return text;
+    }
+  }
+  return null;
+}
+
 function parseConversation(snapshot, limit = 10) {
   const html = String(snapshot?.html || '');
 
@@ -488,8 +500,12 @@ function parseConversation(snapshot, limit = 10) {
     ? htmlToText(changedFilesDivs[changedFilesDivs.length - 1].html)
     : null;
 
+  const backgroundStatus = snapshot?.backgroundStatus || extractActiveBackgroundStatus(html);
+
   return {
     isGenerating: Boolean(snapshot?.isGenerating),
+    hasActiveBackgroundTasks: Boolean(backgroundStatus),
+    backgroundStatus: backgroundStatus || null,
     model: snapshot?.controlsMeta?.model?.text || null,
     mode: snapshot?.controlsMeta?.mode?.text || null,
     totalTurns,
@@ -519,56 +535,85 @@ function parseUsageResponse(res) {
   };
 }
 
-async function waitForIdle(timeoutSeconds = 120, pollIntervalMs = 1500, requireStart = false, target = '', progressToken = null, signal = null) {
+async function waitForIdle(timeoutSeconds = 120, pollIntervalMs = 1500, requireStart = false, target = '', progressToken = null, signal = null, onStatusUpdate = null) {
   const startedAt = Date.now();
   const totalSec = Math.max(2, timeoutSeconds);
   const deadline = startedAt + totalSec * 1000;
-  let sawGenerating = !requireStart;
+  let sawBusy = !requireStart;
+  let idleStreak = 0;
+  let lastTextSig = '';
+  const REQUIRED_IDLE_STREAK = 3; // Require 3 consecutive idle polls (~4.5s) to avoid false completion between tool calls
+  const STARTUP_GRACE_MS = 15000;
   const snapEndpoint = withTargetQuery('/snapshot', target);
 
   while (Date.now() < deadline) {
     if (signal?.aborted) {
       return { completed: false, cancelled: true, isGenerating: true };
     }
-    const elapsedSec = Math.round((Date.now() - startedAt) / 1000);
-    sendProgress(progressToken, elapsedSec, totalSec, `Waiting for Antigravity (${elapsedSec}s/${totalSec}s)...`);
+    const elapsedMs = Date.now() - startedAt;
+    const elapsedSec = Math.round(elapsedMs / 1000);
 
     let snap;
     try {
       snap = await api(snapEndpoint);
     } catch {
+      sendProgress(progressToken, elapsedSec, totalSec, `Waiting for Antigravity (${elapsedSec}s/${totalSec}s)...`);
       await new Promise((r) => setTimeout(r, pollIntervalMs));
       continue;
     }
 
+    const parsed = parseConversation(snap, 4);
     const gen = Boolean(snap?.isGenerating);
-    if (gen) {
-      sawGenerating = true;
-    } else if (sawGenerating) {
-      const parsed = parseConversation(snap, 4);
-      const lastAssistant = [...parsed.messages].reverse().find((m) => m.role === 'assistant') || null;
-      sendProgress(progressToken, totalSec, totalSec, 'Completed');
-      return {
-        completed: true,
-        isGenerating: false,
-        model: parsed.model,
-        pendingActions: parsed.pendingActions,
-        lastAssistantMessage: lastAssistant?.text || null,
-        changedFiles: parsed.changedFiles
-      };
-    }
+    const bgStatus = parsed.backgroundStatus;
+    const lastAssistant = [...parsed.messages].reverse().find((m) => m.role === 'assistant') || null;
+    const textSig = `${parsed.totalTurns}:${(lastAssistant?.text || '').slice(-160)}`;
+    const textChanged = lastTextSig !== '' && textSig !== lastTextSig;
+    lastTextSig = textSig;
 
-    const parsedCheck = parseConversation(snap, 2);
-    if (sawGenerating && parsedCheck.pendingActions.length > 0) {
+    if (parsed.pendingActions.length > 0 && (sawBusy || !requireStart)) {
+      if (onStatusUpdate) onStatusUpdate({ phase: 'blocked_on_prompt', backgroundStatus: bgStatus });
       sendProgress(progressToken, elapsedSec, totalSec, 'Paused on approval prompt');
       return {
         completed: false,
         blockedOnPrompt: true,
         isGenerating: gen,
-        model: parsedCheck.model,
-        pendingActions: parsedCheck.pendingActions,
-        messages: parsedCheck.messages
+        hasActiveBackgroundTasks: Boolean(bgStatus),
+        backgroundStatus: bgStatus,
+        model: parsed.model,
+        pendingActions: parsed.pendingActions,
+        messages: parsed.messages
       };
+    }
+
+    const busy = gen || Boolean(bgStatus) || textChanged;
+    if (busy) {
+      sawBusy = true;
+      idleStreak = 0;
+      const phase = gen ? 'generating' : (bgStatus ? 'waiting_on_background_task' : 'generating');
+      if (onStatusUpdate) onStatusUpdate({ phase, backgroundStatus: bgStatus });
+      const msg = bgStatus
+        ? `Waiting on background task: ${bgStatus} (${elapsedSec}s/${totalSec}s)...`
+        : `Waiting for Antigravity (${elapsedSec}s/${totalSec}s)...`;
+      sendProgress(progressToken, elapsedSec, totalSec, msg);
+    } else if (sawBusy || (requireStart && elapsedMs >= STARTUP_GRACE_MS)) {
+      idleStreak++;
+      if (onStatusUpdate) onStatusUpdate({ phase: 'settling', backgroundStatus: null });
+      if (idleStreak >= REQUIRED_IDLE_STREAK) {
+        sendProgress(progressToken, totalSec, totalSec, 'Completed');
+        return {
+          completed: true,
+          isGenerating: false,
+          hasActiveBackgroundTasks: false,
+          backgroundStatus: null,
+          model: parsed.model,
+          pendingActions: parsed.pendingActions,
+          lastAssistantMessage: lastAssistant?.text || null,
+          changedFiles: parsed.changedFiles
+        };
+      }
+      sendProgress(progressToken, elapsedSec, totalSec, `Confirming idle (${idleStreak}/${REQUIRED_IDLE_STREAK})...`);
+    } else {
+      sendProgress(progressToken, elapsedSec, totalSec, `Waiting for Antigravity to start (${elapsedSec}s/${totalSec}s)...`);
     }
 
     await new Promise((r) => setTimeout(r, pollIntervalMs));
@@ -580,6 +625,8 @@ async function waitForIdle(timeoutSeconds = 120, pollIntervalMs = 1500, requireS
     completed: false,
     timedOut: true,
     isGenerating: Boolean(finalSnap?.isGenerating),
+    hasActiveBackgroundTasks: Boolean(parsed?.backgroundStatus),
+    backgroundStatus: parsed?.backgroundStatus || null,
     pendingActions: parsed?.pendingActions || [],
     messages: parsed?.messages || []
   };
@@ -1178,7 +1225,7 @@ async function callTool(name, input = {}, progressToken = null, signal = null) {
       const maxWait = typeof input.maxDurationSeconds === 'number'
         ? Math.min(input.timeoutSeconds || input.maxDurationSeconds, input.maxDurationSeconds)
         : (input.timeoutSeconds || 120);
-      const waitRes = await waitForIdle(maxWait, 1500, false, t, progressToken, signal);
+      const waitRes = await waitForIdle(maxWait, 1500, true, t, progressToken, signal, input._onStatusUpdate || null);
       if (waitRes.timedOut && typeof input.maxDurationSeconds === 'number') {
         await api('/interrupt', 'POST', t ? { target: t } : {}).catch(() => {});
       }
@@ -1204,6 +1251,8 @@ async function callTool(name, input = {}, progressToken = null, signal = null) {
         taskId,
         target: input.target || 'active',
         status: 'running',
+        phase: 'starting',
+        backgroundStatus: null,
         startedAt: new Date().toISOString(),
         updatedAt: new Date().toISOString(),
         message: String(input.message).slice(0, 120),
@@ -1213,21 +1262,30 @@ async function callTool(name, input = {}, progressToken = null, signal = null) {
       };
       asyncTasks.set(taskId, rec);
       // Launch in background without blocking MCP response
-      callTool('delegate_task', input, null, controller.signal)
+      const taskInput = {
+        ...input,
+        _onStatusUpdate: ({ phase, backgroundStatus }) => {
+          rec.phase = phase || rec.phase;
+          rec.backgroundStatus = backgroundStatus || null;
+          rec.updatedAt = new Date().toISOString();
+        }
+      };
+      callTool('delegate_task', taskInput, null, controller.signal)
         .then((res) => {
           rec.updatedAt = new Date().toISOString();
           rec.result = res;
-          if (controller.signal.aborted) rec.status = 'cancelled';
-          else if (res?.blockedOnPrompt) rec.status = 'blocked_on_prompt';
-          else if (res?.completed) rec.status = 'completed';
-          else rec.status = 'failed';
+          if (controller.signal.aborted) { rec.status = 'cancelled'; rec.phase = 'cancelled'; }
+          else if (res?.blockedOnPrompt) { rec.status = 'blocked_on_prompt'; rec.phase = 'blocked_on_prompt'; }
+          else if (res?.completed) { rec.status = 'completed'; rec.phase = 'completed'; rec.backgroundStatus = null; }
+          else { rec.status = 'failed'; rec.phase = res?.timedOut ? 'timed_out' : 'failed'; }
         })
         .catch((err) => {
           rec.updatedAt = new Date().toISOString();
           rec.status = controller.signal.aborted ? 'cancelled' : 'failed';
+          rec.phase = rec.status;
           rec.error = String(err?.message || err);
         });
-      return { ok: true, taskId, status: 'running', target: rec.target };
+      return { ok: true, taskId, status: 'running', phase: 'starting', target: rec.target };
     }
 
     case 'poll_task': {
@@ -1238,6 +1296,8 @@ async function callTool(name, input = {}, progressToken = null, signal = null) {
         taskId: rec.taskId,
         target: rec.target,
         status: rec.status,
+        phase: rec.phase,
+        backgroundStatus: rec.backgroundStatus,
         startedAt: rec.startedAt,
         updatedAt: rec.updatedAt,
         elapsedMs,
