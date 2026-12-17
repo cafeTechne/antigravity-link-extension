@@ -30,7 +30,7 @@ const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 
 const BASE_URL = (process.env.AG_BRIDGE_URL || 'https://127.0.0.1:3000').replace(/\/$/, '');
-const SERVER_VERSION = '1.1.3';
+const SERVER_VERSION = '1.1.4';
 const PQ_TLS_GROUPS = (() => {
   try {
     tls.createSecureContext({ ecdhCurve: 'X25519MLKEM768:X25519:P-256' });

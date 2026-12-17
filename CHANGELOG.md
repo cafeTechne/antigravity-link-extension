@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.1.4
+
+### Mobile Model & Reasoning Picker + Layout Fix
+- **Native mobile model & reasoning-level picker**: Replaced the legacy DOM-click popup scraper on the mobile model chip with `GET /models` → `GET /models/levels` → `POST /model`, adding a 44 px thumb-friendly effort-level picker (`Low`, `Medium`, `High`, `Extra High`) and updating the model chip only after the server confirms the switch succeeded (with toast feedback on success/error).
+- **Hardened `setModel()` (mobile + MCP)**: Uses full pointer/mouse click dispatch, opens Base-UI effort submenus cleanly even when `reasoningLevel` is omitted, and verifies `after` reflects the requested model instead of silently returning `ok: true` when a switch fails to apply.
+- **Fixed squished user-message bubble on narrow viewports**: Neutralized `@container/user-message` `container-type: inline-size` collapse and `can-hover:@max-[660px]/user-message:flex-col-reverse` action stacking so short user messages (e.g., `"Please continue"`) never collapse to 1 character per line or stack action buttons vertically.
+
 ## 1.1.3
 
 ### MCP Reliability Fixes

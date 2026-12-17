@@ -1241,30 +1241,53 @@ export async function setModel(cdp: CDPConnection, model: string, reasoningLevel
             return { ok: false, reason: 'model_not_found', requested: ${safeModel} };
         }
 
+        const findSubmenuItems = () => {
+            const menus = getVisibleMenus();
+            if (menus.length < 2) return null;
+            const items = Array.from(menus[menus.length - 1].querySelectorAll('[role="menuitem"], [role="menuitemradio"], button'))
+                .filter(el => { const r = el.getBoundingClientRect(); return r.width > 0 && r.height > 0 && el !== targetRow; });
+            return items.length > 0 ? items : null;
+        };
+
+        const openSubmenu = async (row) => {
+            const rect = row.getBoundingClientRect();
+            const opts = { bubbles: true, cancelable: true, clientX: rect.left + rect.width / 2, clientY: rect.top + rect.height / 2 };
+            row.dispatchEvent(new PointerEvent('pointerenter', opts));
+            row.dispatchEvent(new PointerEvent('pointermove', opts));
+            row.dispatchEvent(new MouseEvent('mouseenter', opts));
+            row.dispatchEvent(new MouseEvent('mouseover', opts));
+            let items = await waitForCondition(findSubmenuItems, 500, 50);
+            if (!items) {
+                row.focus();
+                row.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight', code: 'ArrowRight', keyCode: 39, bubbles: true }));
+                items = await waitForCondition(findSubmenuItems, 1000, 50);
+            }
+            return items;
+        };
+
+        const dispatchRealClick = (el) => {
+            const r = el.getBoundingClientRect();
+            const opts = { bubbles: true, cancelable: true, view: window, clientX: r.left + r.width / 2, clientY: r.top + r.height / 2 };
+            el.dispatchEvent(new PointerEvent('pointerdown', opts));
+            el.dispatchEvent(new MouseEvent('mousedown', opts));
+            el.dispatchEvent(new PointerEvent('pointerup', opts));
+            el.dispatchEvent(new MouseEvent('mouseup', opts));
+            el.click();
+        };
+
+        const matchesWantedModel = (label) => {
+            const norm = String(label || '').replace(/\\s+/g, ' ').trim().toLowerCase();
+            if (!norm) return false;
+            if (norm.includes(wantedModel)) return true;
+            // Also match when user/caller omits "gemini 4 " or similar prefix/suffix words
+            const words = wantedModel.split(/\\s+/).filter(w => w.length > 1);
+            return words.length > 0 && words.every(w => norm.includes(w));
+        };
+
         // If a reasoning/effort level is requested and the row opens a submenu, hover / ArrowRight
         // (do NOT click targetRow first — clicking selects the default level and closes the menu!).
         if (wantedLevel && targetRow.getAttribute('aria-haspopup') === 'menu') {
-            const rect = targetRow.getBoundingClientRect();
-            const opts = { bubbles: true, cancelable: true, clientX: rect.left + rect.width / 2, clientY: rect.top + rect.height / 2 };
-            targetRow.dispatchEvent(new PointerEvent('pointerenter', opts));
-            targetRow.dispatchEvent(new PointerEvent('pointermove', opts));
-            targetRow.dispatchEvent(new MouseEvent('mouseenter', opts));
-            targetRow.dispatchEvent(new MouseEvent('mouseover', opts));
-
-            const findSubmenuItems = () => {
-                const menus = getVisibleMenus();
-                if (menus.length < 2) return null;
-                const items = Array.from(menus[menus.length - 1].querySelectorAll('[role="menuitem"], [role="menuitemradio"], button'))
-                    .filter(el => { const r = el.getBoundingClientRect(); return r.width > 0 && r.height > 0 && el !== targetRow; });
-                return items.length > 0 ? items : null;
-            };
-
-            let visibleSub = await waitForCondition(findSubmenuItems, 500, 50);
-            if (!visibleSub) {
-                targetRow.focus();
-                targetRow.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight', code: 'ArrowRight', keyCode: 39, bubbles: true }));
-                visibleSub = await waitForCondition(findSubmenuItems, 1000, 50);
-            }
+            const visibleSub = await openSubmenu(targetRow);
 
             if (visibleSub && visibleSub.length > 0) {
                 const levelEl = visibleSub.find(el => {
@@ -1277,8 +1300,8 @@ export async function setModel(cdp: CDPConnection, model: string, reasoningLevel
 
                 if (levelEl) {
                     const selectedLevel = (levelEl.innerText || '').replace(/\\s+/g, ' ').trim();
-                    levelEl.click();
-                    await new Promise(r => setTimeout(r, 200));
+                    dispatchRealClick(levelEl);
+                    await new Promise(r => setTimeout(r, 250));
                     const after = (trigger.innerText || trigger.textContent || '').replace(/\\s+/g, ' ').trim();
                     return { ok: true, before, after, selectedLevel };
                 }
@@ -1289,9 +1312,13 @@ export async function setModel(cdp: CDPConnection, model: string, reasoningLevel
             }
 
             // Fallback: if the submenu failed to open, select the model at its default level instead of failing
-            targetRow.click();
-            await new Promise(r => setTimeout(r, 200));
+            dispatchRealClick(targetRow);
+            await new Promise(r => setTimeout(r, 250));
             const after = (trigger.innerText || trigger.textContent || '').replace(/\\s+/g, ' ').trim();
+            if (!matchesWantedModel(after) && !matchesWantedModel(before)) {
+                dismiss();
+                return { ok: false, reason: 'model_switch_not_applied', before, after, requested: ${safeModel}, requestedLevel: ${safeLevel} };
+            }
             return {
                 ok: true,
                 before,
@@ -1303,25 +1330,51 @@ export async function setModel(cdp: CDPConnection, model: string, reasoningLevel
             };
         }
 
-        // Direct click on the model row
-        targetRow.click();
-        await new Promise(r => setTimeout(r, 200));
-        // If clicking opened a submenu instead of selecting immediately, pick the active/default item or dismiss
+        // Direct model switch (no reasoningLevel specified):
+        // If the row has an effort submenu, prefer opening it and clicking the active/Medium/first level
+        // if a direct click doesn't commit the switch.
+        let selectedLevel = null;
+        if (targetRow.getAttribute('aria-haspopup') === 'menu') {
+            const subItems = await openSubmenu(targetRow);
+            if (subItems && subItems.length > 0) {
+                const preferred = subItems.find(el => el.getAttribute('aria-checked') === 'true')
+                    || subItems.find(el => /^medium\\b/i.test((el.innerText || '').trim()))
+                    || subItems[0];
+                if (preferred) {
+                    selectedLevel = (preferred.innerText || '').replace(/\\s+/g, ' ').trim();
+                    dispatchRealClick(preferred);
+                    await new Promise(r => setTimeout(r, 250));
+                }
+            } else {
+                dispatchRealClick(targetRow);
+                await new Promise(r => setTimeout(r, 250));
+            }
+        } else {
+            dispatchRealClick(targetRow);
+            await new Promise(r => setTimeout(r, 250));
+        }
+
+        // If the menu is still open, pick the preferred item or dismiss cleanly
         if (trigger.getAttribute('aria-expanded') === 'true') {
-            const menus = Array.from(document.querySelectorAll('[data-base-ui-portal] [role="menu"]'))
-                .filter(m => { const r = m.getBoundingClientRect(); return r.width > 0 && r.height > 0; });
+            const menus = getVisibleMenus();
             if (menus.length > 1) {
                 const subItems = Array.from(menus[menus.length - 1].querySelectorAll('[role="menuitem"], [role="menuitemradio"], button'))
                     .filter(el => { const r = el.getBoundingClientRect(); return r.width > 0 && r.height > 0; });
-                const preferred = subItems.find(el => /medium/i.test(el.innerText || '')) || subItems[0];
+                const preferred = subItems.find(el => /^medium\\b/i.test((el.innerText || '').trim())) || subItems[0];
                 if (preferred) {
-                    preferred.click();
-                    await new Promise(r => setTimeout(r, 200));
+                    selectedLevel = (preferred.innerText || '').replace(/\\s+/g, ' ').trim();
+                    dispatchRealClick(preferred);
+                    await new Promise(r => setTimeout(r, 250));
                 }
             }
+            if (trigger.getAttribute('aria-expanded') === 'true') dismiss();
         }
+
         const after = (trigger.innerText || trigger.textContent || '').replace(/\\s+/g, ' ').trim();
-        return { ok: true, before, after };
+        if (!matchesWantedModel(after) && !matchesWantedModel(before)) {
+            return { ok: false, reason: 'model_switch_not_applied', before, after, requested: ${safeModel} };
+        }
+        return { ok: true, before, after, ...(selectedLevel ? { selectedLevel } : {}) };
     })()`;
     const res = await cdp.call("Runtime.evaluate", { expression: SCRIPT, returnByValue: true, awaitPromise: true });
     return res?.result?.value || { ok: false, reason: 'eval_failed' };

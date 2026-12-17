@@ -1739,16 +1739,39 @@
                 }
                 :host [data-testid="user-message-bubble"] {
                     padding: 10px 14px !important;
+                    width: fit-content !important;
+                    max-width: 100% !important;
+                }
+                :host [data-testid="user-message-content"],
+                :host [data-testid="user-message-content"] > div {
+                    word-break: normal !important;
+                    overflow-wrap: break-word !important;
+                    max-height: none !important;
                 }
                 :host [data-testid="user-input-step"] {
+                    width: 100% !important;
                     padding-top: 14px !important;
+                }
+                :host [data-testid="user-input-step"] > div {
+                    width: 100% !important;
+                    container-type: normal !important;
                 }
                 :host [data-testid="user-input-step"] > div > div {
                     max-width: 88% !important;
+                    width: auto !important;
                 }
                 :host [data-testid="user-message-actions"] {
+                    position: static !important;
+                    inset: auto !important;
+                    transform: none !important;
+                    display: flex !important;
+                    flex-direction: row !important;
+                    flex-wrap: wrap !important;
+                    align-items: center !important;
+                    justify-content: flex-end !important;
                     opacity: 0.85 !important;
                     pointer-events: auto !important;
+                    padding: 6px 0 0 0 !important;
                 }
 
                 /* Changed files card & step plan chip — crisp elevated dark cards */
@@ -3604,7 +3627,108 @@
         if (contentSheetClose) contentSheetClose.addEventListener('click', hideContentSheet);
         if (sheetOverlay) sheetOverlay.addEventListener('click', () => { hideSheet(true); hideContentSheet(); });
 
-        if (modelChip) modelChip.addEventListener('click', () => { if (currentModelSelector) sendClickToServer(currentModelSelector, currentModelText, 'model', true); });
+        async function applyModelSwitch(modelName, reasoningLevel = '') {
+            try {
+                const res = await fetch('/model', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${authToken}` },
+                    body: JSON.stringify({
+                        model: modelName,
+                        ...(reasoningLevel ? { reasoningLevel } : {})
+                    })
+                });
+                const data = await res.json().catch(() => ({}));
+                if (res.ok && data.ok) {
+                    const confirmed = data.after || (reasoningLevel ? `${modelName} ${reasoningLevel}` : modelName);
+                    modelVal.textContent = confirmed;
+                    currentModelText = confirmed;
+                    showToast(`Switched to ${confirmed}`, 'success');
+                    hideSheet();
+                    setTimeout(() => {
+                        if (ws && ws.readyState === WebSocket.OPEN) {
+                            ws.send(JSON.stringify({ type: 'request_snapshot' }));
+                        }
+                    }, 300);
+                    return true;
+                }
+                showToast(data.reason || data.error || 'Model switch failed', 'error');
+                return false;
+            } catch (err) {
+                console.error('Model switch failed:', err);
+                showToast('Model switch failed', 'error');
+                return false;
+            }
+        }
+
+        async function openModelPickerSheet() {
+            if (!authToken) return;
+            sheetTitle.textContent = 'Select Model';
+            sheetList.innerHTML = '<div class="option-item" style="opacity:0.7;pointer-events:none;">Loading models…</div>';
+            sheetOverlay.style.display = 'block';
+            setTimeout(() => {
+                sheetOverlay.classList.add('show');
+                optionsSheet.classList.add('show');
+            }, 10);
+
+            try {
+                const res = await fetch('/models', { headers: { 'Authorization': `Bearer ${authToken}` } });
+                const data = await res.json().catch(() => ({}));
+                const models = Array.isArray(data.models) ? data.models : [];
+                if (!res.ok || models.length === 0) {
+                    // Fallback to legacy DOM-click menu if /models is unavailable
+                    hideSheet();
+                    if (currentModelSelector) sendClickToServer(currentModelSelector, currentModelText, 'model', true);
+                    return;
+                }
+                const activeText = String(data.current || currentModelText || '').toLowerCase();
+                sheetList.innerHTML = '';
+                models.forEach((m) => {
+                    const isActive = activeText && activeText.includes(String(m.name || '').toLowerCase());
+                    const div = document.createElement('div');
+                    div.className = 'option-item';
+                    div.style.minHeight = '44px';
+                    div.innerHTML = `<span class="icon">${isActive ? '✓' : '●'}</span> <span>${m.label || m.name}</span>`;
+                    div.addEventListener('click', async () => {
+                        div.style.opacity = '0.6';
+                        div.style.pointerEvents = 'none';
+                        if (m.hasReasoningLevels) {
+                            try {
+                                const lvRes = await fetch(`/models/levels?model=${encodeURIComponent(m.name)}`, {
+                                    headers: { 'Authorization': `Bearer ${authToken}` }
+                                });
+                                const lvData = await lvRes.json().catch(() => ({}));
+                                const levels = Array.isArray(lvData.levels) ? lvData.levels : [];
+                                if (levels.length > 0) {
+                                    sheetTitle.textContent = `${m.name} — Reasoning`;
+                                    sheetList.innerHTML = '';
+                                    levels.forEach((lvl) => {
+                                        const lvDiv = document.createElement('div');
+                                        lvDiv.className = 'option-item';
+                                        lvDiv.style.minHeight = '44px';
+                                        lvDiv.innerHTML = `<span class="icon">●</span> <span>${lvl}</span>`;
+                                        lvDiv.addEventListener('click', async () => {
+                                            lvDiv.style.opacity = '0.6';
+                                            lvDiv.style.pointerEvents = 'none';
+                                            await applyModelSwitch(m.name, lvl);
+                                        });
+                                        sheetList.appendChild(lvDiv);
+                                    });
+                                    return;
+                                }
+                            } catch { /* fall through to direct switch */ }
+                        }
+                        await applyModelSwitch(m.name);
+                    });
+                    sheetList.appendChild(div);
+                });
+            } catch (err) {
+                console.error('Failed to load models:', err);
+                hideSheet();
+                if (currentModelSelector) sendClickToServer(currentModelSelector, currentModelText, 'model', true);
+            }
+        }
+
+        if (modelChip) modelChip.addEventListener('click', () => { openModelPickerSheet(); });
 
         if (stopChip) stopChip.addEventListener('click', () => { stopGeneration(); });
 
