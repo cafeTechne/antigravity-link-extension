@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.1.5
+
+### Streaming Binary File Uploads & Disk-Space Guard
+- **Uncapped zero-copy mobile file uploads (`POST /upload`)**: Replaced client-side `FileReader.readAsDataURL()` base64 encoding and the 50 MB hard cap in `public/index.html` with raw `application/octet-stream` `File` streaming (`X-File-Name`, `X-Target-Selector`), eliminating +33% base64 payload bloat, mobile RAM spikes, and Node request timeouts (`req.setTimeout(0)`) for large files over LAN Wi-Fi.
+- **Target drive free-space validation (`507 Insufficient Storage`)**: Added `fs.statfsSync` preflight checks (with a 64 MB disk safety reserve), automatic partial-file cleanup on aborted/failed streams, `ENOSPC` → HTTP `507` error mapping, and raised the legacy JSON base64 upload limit (`256 MB`) for backward compatibility with MCP `upload_file` and external API clients.
+
 ## 1.1.4
 
 ### Mobile Model & Reasoning Picker + Layout Fix

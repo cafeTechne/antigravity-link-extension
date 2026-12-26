@@ -27,7 +27,10 @@ import { securityMiddleware } from '../middleware/security';
 import { IsGeneratingTracker } from './isGeneratingTracker';
 
 // Config defaults (aligned with root server)
-const MAX_UPLOAD_SIZE_MB = 50;
+// JSON body ceiling for legacy base64 / API calls; raw binary streaming /upload has no fixed cap
+// and is bounded only by available free space on the target drive (minus a 64 MB safety reserve).
+const JSON_BODY_LIMIT_MB = 256;
+const DISK_SPACE_RESERVE_BYTES = 64 * 1024 * 1024;
 const POLL_INTERVAL = 3000;
 const HTTP_TIMEOUT = 2000;
 
@@ -211,8 +214,8 @@ export class AntigravityServer {
 
 
     private configureMiddleware() {
-        this.app.use(express.json({ limit: `${MAX_UPLOAD_SIZE_MB}mb` }));
-        this.app.use(express.urlencoded({ limit: `${MAX_UPLOAD_SIZE_MB}mb`, extended: true }));
+        this.app.use(express.json({ limit: `${JSON_BODY_LIMIT_MB}mb` }));
+        this.app.use(express.urlencoded({ limit: `${JSON_BODY_LIMIT_MB}mb`, extended: true }));
         this.app.use(express.static(this.publicDir, {
             etag: false,
             lastModified: false,
@@ -2406,35 +2409,126 @@ export class AntigravityServer {
         });
 
         router.post('/upload', async (req, res) => {
-            const { name, content, targetSelector } = req.body as { name: string, content: string, targetSelector?: string };
-            if (!name || !content) return res.status(400).json({ error: 'Name and content required' });
+            // Allow long transfers (e.g. large PDFs/textbooks over LAN Wi-Fi) without hitting Node's default request timeout
+            req.setTimeout(0);
 
             const cdp = this.state.activeTargetId
                 ? this.state.cdpConnections.find(c => c.id === this.state.activeTargetId)
                 : this.state.cdpConnections[0];
             if (!cdp) return res.status(503).json({ error: 'CDP not connected' });
 
+            const checkDiskSpace = (requiredBytes: number): { ok: boolean; availableBytes?: number; error?: string } => {
+                try {
+                    if (!fs.existsSync(this.uploadsDir)) fs.mkdirSync(this.uploadsDir, { recursive: true });
+                    const statfsSync = (fs as any).statfsSync;
+                    if (typeof statfsSync !== 'function') return { ok: true };
+                    const stat = statfsSync(this.uploadsDir);
+                    const availableBytes = Number(stat.bavail) * Number(stat.bsize);
+                    if (Number.isFinite(availableBytes) && requiredBytes + DISK_SPACE_RESERVE_BYTES > availableBytes) {
+                        const needMb = (requiredBytes / (1024 * 1024)).toFixed(1);
+                        const availMb = (availableBytes / (1024 * 1024)).toFixed(1);
+                        return {
+                            ok: false,
+                            availableBytes,
+                            error: `Not enough free space on target drive (file is ${needMb} MB, ${availMb} MB available).`
+                        };
+                    }
+                    return { ok: true, availableBytes };
+                } catch {
+                    return { ok: true };
+                }
+            };
+
+            const contentType = String(req.headers['content-type'] || '').toLowerCase();
+            const isBinaryStream = contentType.startsWith('application/octet-stream') || Boolean(req.headers['x-file-name']);
+
+            if (isBinaryStream) {
+                let rawName = '';
+                try {
+                    rawName = decodeURIComponent(String(req.headers['x-file-name'] || '')).trim();
+                } catch {
+                    rawName = String(req.headers['x-file-name'] || '').trim();
+                }
+                if (!rawName) return res.status(400).json({ error: 'X-File-Name header is required for binary upload' });
+
+                const targetSelector = req.headers['x-target-selector'] ? String(req.headers['x-target-selector']) : undefined;
+                const declaredBytes = Number(req.headers['content-length'] || 0);
+                if (Number.isFinite(declaredBytes) && declaredBytes > 0) {
+                    const space = checkDiskSpace(declaredBytes);
+                    if (!space.ok) {
+                        req.resume();
+                        return res.status(507).json({ error: space.error, availableBytes: space.availableBytes, requiredBytes: declaredBytes });
+                    }
+                }
+
+                if (!fs.existsSync(this.uploadsDir)) fs.mkdirSync(this.uploadsDir, { recursive: true });
+                const safeName = `${Date.now()}-${path.basename(rawName)}`;
+                const targetPath = path.join(this.uploadsDir, safeName);
+
+                try {
+                    const bytesWritten = await new Promise<number>((resolve, reject) => {
+                        const ws = fs.createWriteStream(targetPath);
+                        let written = 0;
+                        let settled = false;
+                        const fail = (err: any) => {
+                            if (settled) return;
+                            settled = true;
+                            try { ws.destroy(); } catch { /* ignore */ }
+                            try { if (fs.existsSync(targetPath)) fs.unlinkSync(targetPath); } catch { /* ignore */ }
+                            reject(err);
+                        };
+                        req.on('data', (chunk: Buffer) => { written += chunk.length; });
+                        req.on('error', fail);
+                        req.on('aborted', () => fail(new Error('Upload aborted by client')));
+                        ws.on('error', fail);
+                        ws.on('finish', () => {
+                            if (settled) return;
+                            settled = true;
+                            resolve(written);
+                        });
+                        req.pipe(ws);
+                    });
+
+                    const injectionResult = await injectFile(cdp, targetPath, targetSelector);
+                    if (injectionResult.ok) {
+                        return res.json({ success: true, path: targetPath, bytesWritten, injected: true });
+                    }
+                    return res.json({ success: true, path: targetPath, bytesWritten, injected: false, reason: injectionResult.reason || 'injection_failed' });
+                } catch (e: any) {
+                    const isNoSpace = e?.code === 'ENOSPC';
+                    return res.status(isNoSpace ? 507 : 500).json({
+                        error: isNoSpace ? 'Not enough free space on target drive to complete upload.' : String(e?.message || e)
+                    });
+                }
+            }
+
+            // Legacy JSON base64 upload path (used by MCP upload_file & external API clients)
+            const { name, content, targetSelector } = (req.body || {}) as { name?: string, content?: string, targetSelector?: string };
+            if (!name || !content) return res.status(400).json({ error: 'Name and content required' });
+
             try {
-                const activeCdp = cdp;
                 const base64Data = content.replace(/^data:.*,/, '');
                 const buffer = Buffer.from(base64Data, 'base64');
-                const maxBytes = MAX_UPLOAD_SIZE_MB * 1024 * 1024;
-                if (buffer.length > maxBytes) {
-                    return res.status(413).json({ error: `File too large. Max ${MAX_UPLOAD_SIZE_MB}MB.` });
+                const space = checkDiskSpace(buffer.length);
+                if (!space.ok) {
+                    return res.status(507).json({ error: space.error, availableBytes: space.availableBytes, requiredBytes: buffer.length });
                 }
                 if (!fs.existsSync(this.uploadsDir)) fs.mkdirSync(this.uploadsDir, { recursive: true });
                 const safeName = `${Date.now()}-${path.basename(name)}`;
                 const targetPath = path.join(this.uploadsDir, safeName);
                 fs.writeFileSync(targetPath, buffer);
 
-                const injectionResult = await injectFile(activeCdp, targetPath, targetSelector);
+                const injectionResult = await injectFile(cdp, targetPath, targetSelector);
                 if (injectionResult.ok) {
-                    res.json({ success: true, path: targetPath, injected: true });
+                    res.json({ success: true, path: targetPath, bytesWritten: buffer.length, injected: true });
                 } else {
-                    res.json({ success: true, path: targetPath, injected: false, reason: injectionResult.reason || 'injection_failed' });
+                    res.json({ success: true, path: targetPath, bytesWritten: buffer.length, injected: false, reason: injectionResult.reason || 'injection_failed' });
                 }
-            } catch (e) {
-                res.status(500).json({ error: (e as Error).message });
+            } catch (e: any) {
+                const isNoSpace = e?.code === 'ENOSPC';
+                res.status(isNoSpace ? 507 : 500).json({
+                    error: isNoSpace ? 'Not enough free space on target drive to complete upload.' : String(e?.message || e)
+                });
             }
         });
 

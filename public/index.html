@@ -2743,13 +2743,6 @@
             const file = fileInput.files[0];
             if (!file) return;
 
-            // Preflight size check (50MB hard limit to match server)
-            const MAX_SIZE_MB = 50;
-            if (file.size > MAX_SIZE_MB * 1024 * 1024) {
-                alert(`File is too large (${(file.size / 1024 / 1024).toFixed(1)}MB). Max limit is ${MAX_SIZE_MB}MB.`);
-                fileInput.value = '';
-                return;
-            }
             logToScreen(`Using upload target selector: ${uploadTargetSelector || 'auto-detect'}`, '#999');
 
             // Visual feedback
@@ -2759,31 +2752,21 @@
             logToScreen(`Uploading: ${file.name} (${(file.size / 1024 / 1024).toFixed(1)}MB)...`, '#3b82f6');
 
             try {
-                const base64Content = await new Promise((resolve, reject) => {
-                    const reader = new FileReader();
-                    reader.onload = (e) => {
-                        try {
-                            const dataUrl = String(e.target.result || '');
-                            resolve(dataUrl.split(',')[1] || '');
-                        } catch (readErr) {
-                            reject(readErr);
-                        }
-                    };
-                    reader.onerror = () => reject(new Error('Error reading file'));
-                    reader.readAsDataURL(file);
-                });
+                // Stream raw File bytes directly (zero base64 +33% bloat, zero client RAM spike,
+                // no artificial size cap — bounded only by free space on the target drive).
+                const uploadHeaders = {
+                    'Content-Type': 'application/octet-stream',
+                    'X-File-Name': encodeURIComponent(file.name),
+                    'Authorization': `Bearer ${authToken}`
+                };
+                if (uploadTargetSelector) {
+                    uploadHeaders['X-Target-Selector'] = uploadTargetSelector;
+                }
 
                 const response = await fetch('/upload', {
                     method: 'POST',
-                    headers: {
-                        'Content-Type': 'application/json',
-                        'Authorization': `Bearer ${authToken}`
-                    },
-                    body: JSON.stringify({
-                        name: file.name,
-                        content: base64Content,
-                        targetSelector: uploadTargetSelector || undefined
-                    })
+                    headers: uploadHeaders,
+                    body: file
                 });
 
                 if (response.ok) {
@@ -2801,7 +2784,7 @@
                     }
                 } else {
                     const error = await response.json().catch(() => ({ error: response.statusText }));
-                    const msg = response.status === 413 ? 'File too large (max 50 MB).' : (error.error || response.statusText);
+                    const msg = error.error || (response.status === 507 ? 'Not enough free space on target drive.' : response.statusText);
                     logToScreen(`Upload failed: ${msg}`, '#f87171');
                     showToast(`Upload failed: ${msg}`, true);
                 }
